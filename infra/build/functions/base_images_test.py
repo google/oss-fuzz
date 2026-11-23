@@ -208,7 +208,10 @@ class BaseImagesTest(unittest.TestCase):
                     u24_images)
       self.assertIn(f'gcr.io/oss-fuzz-base/base-runner-debug:{expected_tag}',
                     u24_images)
-      self.assertIn(f'gcr.io/oss-fuzz-base/indexer:{expected_tag}', u24_images)
+      self.assertNotIn(f'gcr.io/oss-fuzz-base/base-clang-full:{expected_tag}',
+                       u24_images)
+      self.assertNotIn(f'gcr.io/oss-fuzz-base/indexer:{expected_tag}',
+                       u24_images)
     self.assertEqual(len(u24_images), len(set(u24_images)))
     self._assert_version_lifecycle_pushes('ubuntu-24-04',
                                           ['ubuntu-24-04', 'v1', 'latest'],
