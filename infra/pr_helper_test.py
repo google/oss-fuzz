@@ -206,6 +206,79 @@ class SanitizeRepoUrlTest(unittest.TestCase):
     self.assertEqual(result, 'git@github.com:google/repo.gitEVIL=1')
 
 
+class RenderRepoUrlTest(unittest.TestCase):
+  """Verify _render_repo_url neutralizes markdown/control injection."""
+
+  def test_none_returns_none(self):
+    """None input returns None."""
+    self.assertIsNone(pr_helper._render_repo_url(None))
+
+  def test_plain_url_unchanged(self):
+    """A clean https URL passes through unchanged."""
+    url = 'https://github.com/google/oss-fuzz'
+    self.assertEqual(pr_helper._render_repo_url(url), url)
+
+  def test_markdown_link_breakout_neutralized(self):
+    """Bracket/angle/backtick sequences cannot break out of the comment."""
+    url = 'https://github.com/x/y](https://evil.com)'
+    result = pr_helper._render_repo_url(url)
+    self.assertNotIn('[', result)
+    self.assertNotIn(']', result)
+    self.assertNotIn('](', result)
+
+  def test_control_chars_stripped(self):
+    """Newlines, carriage returns, tabs, and null bytes are removed."""
+    result = pr_helper._render_repo_url('https://a/b\nX=1\rY=2\tZ\x00')
+    for char in ('\n', '\r', '\t', '\x00'):
+      self.assertNotIn(char, result)
+
+  def test_angle_brackets_and_backticks_removed(self):
+    """HTML/`<code>` breakout characters are stripped."""
+    result = pr_helper._render_repo_url('https://a/<b>`c`')
+    for char in ('<', '>', '`'):
+      self.assertNotIn(char, result)
+
+
+class IsSafeRepoUrlTest(unittest.TestCase):
+  """Verify SSRF guard blocks internal/loopback/metadata targets."""
+
+  def test_none_is_unsafe(self):
+    """None is not safe to fetch."""
+    self.assertFalse(pr_helper._is_safe_repo_url(None))
+
+  def test_ssh_url_is_unsafe(self):
+    """SSH remotes are not fetched by criticality_score."""
+    self.assertFalse(pr_helper._is_safe_repo_url('git@github.com:x/y.git'))
+
+  def test_bad_scheme_is_unsafe(self):
+    """Non-repository schemes are rejected."""
+    self.assertFalse(pr_helper._is_safe_repo_url('file:///etc/passwd'))
+
+  def test_localhost_blocked(self):
+    """localhost is blocked (SSRF)."""
+    self.assertFalse(pr_helper._is_safe_repo_url('http://localhost:8080/'))
+
+  def test_metadata_host_blocked(self):
+    """Cloud metadata hostname is blocked (SSRF)."""
+    self.assertFalse(
+        pr_helper._is_safe_repo_url(
+            'http://metadata.google.internal/computeMetadata/v1/'))
+
+  def test_loopback_ip_blocked(self):
+    """Loopback IP literal is blocked."""
+    self.assertFalse(pr_helper._is_safe_repo_url('http://127.0.0.1/'))
+
+  def test_private_ip_blocked(self):
+    """Private RFC1918 IP literal is blocked."""
+    self.assertFalse(pr_helper._is_safe_repo_url('http://10.0.0.5/'))
+
+  def test_forbidden_host_helper(self):
+    """_is_forbidden_ssrf_host flags loopback and metadata."""
+    self.assertTrue(pr_helper._is_forbidden_ssrf_host('localhost'))
+    self.assertTrue(
+        pr_helper._is_forbidden_ssrf_host('metadata.google.internal'))
+
+
 class IsKnownContributorTest(unittest.TestCase):
   """Verify contact-list matching in is_known_contributor."""
 

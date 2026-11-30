@@ -16,8 +16,10 @@
 ################################################################################
 """Adds comments for PR to provide more information for approvers."""
 import base64
+import ipaddress
 import json
 import os
+import socket
 import subprocess
 import uuid
 
@@ -39,6 +41,11 @@ COMMITS_LIMIT = 50  # Only process the most recent 50 commits.
 
 def get_criticality_score(repo_url):
   """Gets the criticality score of the project."""
+  # SSRF guard: never fetch criticality for an untrusted URL that resolves to
+  # an internal/loopback/private/metadata address (see _is_safe_repo_url).
+  if not _is_safe_repo_url(repo_url):
+    print(f'Criticality score skipped for unsafe repo url: {repo_url}')
+    return 'N/A'
   # Criticality score does not support repo url ends with '.git'
   if repo_url.endswith('.git'):
     repo_url = repo_url[:-4]
@@ -65,8 +72,64 @@ def is_known_contributor(content, email):
           email in content.get('auto_ccs', []))
 
 
+def _is_forbidden_ssrf_host(hostname):
+  """Returns True if the host resolves to a non-public address.
+
+  Criticality score performs an outbound request to the untrusted main_repo URL
+  (an SSRF vector). We block loopback, private, link-local, reserved, and
+  multicast targets, as well as cloud metadata endpoints, before any fetch.
+  """
+  if not hostname:
+    return True
+  host = hostname.lower().strip('[]')
+  # Block cloud metadata / well-known internal names outright.
+  if host in ('localhost', 'metadata.google.internal',
+              'metadata.goog', 'instance-data'):
+    return True
+  try:
+    infos = socket.getaddrinfo(host, None)
+  except (socket.gaierror, UnicodeError):
+    # If we cannot resolve, fail closed.
+    return True
+  for info in infos:
+    addr = info[4][0]
+    try:
+      ip = ipaddress.ip_address(addr)
+    except ValueError:
+      return True
+    if (ip.is_private or ip.is_loopback or ip.is_link_local or
+        ip.is_reserved or ip.is_multicast or ip.is_unspecified):
+      return True
+  return False
+
+
+def _is_safe_repo_url(url):
+  """Validates that a repo URL is safe to fetch for criticality scoring.
+
+  Combines scheme validation with SSRF host filtering so an untrusted
+  project.yaml main_repo cannot redirect the request to internal services.
+  """
+  if url is None:
+    return False
+  if url.startswith('git@'):
+    # SSH remotes are not fetched by criticality_score; treat as non-http.
+    return False
+  parsed = urlparse(str(url))
+  if parsed.scheme not in ('https', 'http', 'git') or not parsed.netloc:
+    return False
+  return not _is_forbidden_ssrf_host(parsed.hostname)
+
+
 def _sanitize_repo_url(url):
-  """Sanitizes a repository URL from project.yaml."""
+  """Sanitizes a repository URL from project.yaml.
+
+  The URL originates from an untrusted pull request (a new project's
+  project.yaml). It is reflected verbatim into a comment posted by the
+  official OSS-Fuzz bot and passed to criticality_score, which performs an
+  outbound request to it. To prevent content/markdown injection into the bot
+  comment and SSRF to attacker-chosen hosts, we strip control characters,
+  reject non-repository schemes, and only allow http(s)/git/ssh remotes.
+  """
   if url is None:
     return None
   url = str(url)
@@ -79,6 +142,24 @@ def _sanitize_repo_url(url):
   if parsed.scheme not in ('https', 'http', 'git') or not parsed.netloc:
     return None
   return parsed.geturl()
+
+
+def _render_repo_url(repo_url):
+  """Renders a repo URL for inclusion in a bot comment.
+
+  Even after _sanitize_repo_url, defense-in-depth: strip any residual control
+  characters and neutralize markdown link/control sequences so untrusted input
+  cannot break out of the surrounding comment formatting.
+  """
+  if repo_url is None:
+    return None
+  rendered = str(repo_url)
+  for char in ('\n', '\r', '\x00', '\t'):
+    rendered = rendered.replace(char, '')
+  # Collapse anything that could be interpreted as markdown emphasis/links.
+  for char in ('[', ']', '<', '>', '`'):
+    rendered = rendered.replace(char, '')
+  return rendered
 
 
 def save_env(message, is_ready_for_merge, is_internal=False):
@@ -122,8 +203,9 @@ def main():
                     'but the `main_repo` is missing. '
                     'The criticality score cannot be computed.<br/>')
       else:
+        rendered_repo_url = _render_repo_url(repo_url)
         message += (f'{pr_author} is integrating a new project:<br/>'
-                    f'- Main repo: {repo_url}<br/> - Criticality score: '
+                    f'- Main repo: {rendered_repo_url}<br/> - Criticality score: '
                     f'{get_criticality_score(repo_url)}<br/>')
       continue
 
