@@ -6,7 +6,6 @@ auto_ccs:
   - "bmgordon@google.com"
   - "skau@google.com"
   - "sebastian.rasmussen@artifex.com"
-  - "julians.artifex@gmail.com"
   - "chris.liddell@artifex.com"
   - "ken.sharp@artifex.com"
   - "david@adalogics.com"
@@ -18,3 +17,4 @@ main_repo: 'git://git.ghostscript.com/ghostpdl.git'
 fuzzing_engines:
   - libfuzzer
   - honggfuzz
+base_os_version: ubuntu-24-04

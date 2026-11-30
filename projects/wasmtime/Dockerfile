@@ -14,9 +14,9 @@
 #
 ################################################################################
 
-FROM gcr.io/oss-fuzz-base/base-builder-rust
+FROM gcr.io/oss-fuzz-base/base-builder-rust:ubuntu-24-04
 RUN apt-get update && apt-get install -y make autoconf automake libtool curl \
-  cmake python llvm-dev libclang-dev clang \
+  cmake python-is-python3 llvm-dev libclang-dev clang \
   libgmp-dev pkg-config
 
 # Install a newer version of OCaml than provided by Ubuntu 16.04 (base version for this image)
@@ -38,6 +38,6 @@ WORKDIR wasmtime
 
 # The default toolchain used by OSS-Fuzz is too old to build Wasmtime at this
 # time.
-ENV RUSTUP_TOOLCHAIN nightly-2026-01-28
+ENV RUSTUP_TOOLCHAIN nightly-2026-07-09
 
 COPY build.sh *.options $SRC/

@@ -4,10 +4,9 @@ primary_contact: "m.hasnain.lakhani@gmail.com"
 
 fuzzing_engines:
   - libfuzzer
-  - afl
-  - centipede
 sanitizers:
   - address
   - undefined
 
 main_repo: 'https://github.com/apache/thrift' 
+base_os_version: ubuntu-24-04

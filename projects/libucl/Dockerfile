@@ -14,7 +14,7 @@
 #
 ################################################################################
 
-FROM gcr.io/oss-fuzz-base/base-builder
+FROM gcr.io/oss-fuzz-base/base-builder:ubuntu-24-04
 RUN apt-get update && apt-get install -y make cmake pkg-config libtool automake texinfo
 RUN cd /tmp && wget http://ftp.gnu.org/gnu/autoconf/autoconf-2.71.tar.gz && \
     tar xzf autoconf-2.71.tar.gz && cd autoconf-2.71 && \
@@ -23,5 +23,4 @@ RUN git clone https://github.com/vstakhov/libucl
 
 WORKDIR $SRC/libucl
 
-COPY build.sh run_tests.sh $SRC/
-COPY ucl_add_string_fuzzer.options $SRC/ucl_add_string_fuzzer.options
+COPY build.sh run_tests.sh *.options $SRC/

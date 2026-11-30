@@ -14,8 +14,8 @@
 #
 ################################################################################
 
-FROM gcr.io/oss-fuzz-base/base-builder-rust
-RUN apt-get update && apt-get install -y build-essential autoconf automake libtool make pkg-config  python flex bison zlib1g-dev libpcre3-dev cmake tshark
+FROM gcr.io/oss-fuzz-base/base-builder-rust:ubuntu-24-04
+RUN apt-get update && apt-get install -y build-essential autoconf automake libtool make pkg-config  python-is-python3 flex bison zlib1g-dev libpcre3-dev cmake tshark
 
 # TODO libmagic, liblzma and other optional libraries
 ADD https://github.com/PhilipHazel/pcre2/releases/download/pcre2-10.39/pcre2-10.39.tar.gz pcre2-10.39.tar.gz
@@ -32,8 +32,7 @@ ADD https://rules.emergingthreats.net/open/suricata/emerging.rules.zip emerging.
 RUN cargo install --force cbindgen
 
 RUN git clone --depth 1 https://github.com/OISF/suricata.git suricata
-RUN git clone --depth 1 --branch main-7.0.x https://github.com/OISF/suricata.git suricata7
-RUN git clone --depth 1 https://github.com/OISF/libhtp.git libhtp
+RUN git clone --depth 1 --branch main-8.0.x https://github.com/OISF/suricata.git suricata8
 RUN git clone --depth 1 https://github.com/OISF/suricata-verify suricata-verify
 WORKDIR $SRC
 COPY build.sh $SRC/

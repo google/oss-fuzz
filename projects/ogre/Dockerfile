@@ -14,8 +14,8 @@
 #
 ################################################################################
 
-FROM gcr.io/oss-fuzz-base/base-builder
+FROM gcr.io/oss-fuzz-base/base-builder:ubuntu-24-04
 RUN apt-get update -y && apt-get install -y curl libgtest-dev libx11-dev
 RUN git clone --depth 1 https://github.com/OGRECave/ogre
-COPY build.sh *.cpp *.dict $SRC/
+COPY build.sh $SRC/
 WORKDIR ogre

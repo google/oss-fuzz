@@ -17,12 +17,22 @@
 
 ./configure --fuzzing --disable-doc --disable-nls
 make fuzz -j$(nproc)
+
 cp fuzz/address-fuzz $OUT/
+cp fuzz/body-fuzz    $OUT/
+cp fuzz/cli-fuzz     $OUT/
+cp fuzz/date-fuzz    $OUT/
+cp fuzz/mbox-fuzz    $OUT/
+cp fuzz/pattern-fuzz $OUT/
+cp fuzz/rfc2047-fuzz $OUT/
 
 cd $SRC/corpus-address
 cp address-fuzz.options $OUT/
 cp address-fuzz.dict $OUT/
+cp body-fuzz.options $OUT/
+cp body-fuzz.dict $OUT/
 
 cd corpus
 zip -q -r $OUT/address-fuzz_seed_corpus.zip .
+zip -q -r $OUT/body-fuzz_seed_corpus.zip .
 

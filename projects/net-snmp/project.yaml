@@ -7,8 +7,9 @@ auto_ccs:
    - "bvanassche@acm.org"
    - "magfr@lysator.liu.se"
    - "david@adalogics.com"
-main_repo: 'git://git.code.sf.net/p/net-snmp/code'
+main_repo: "https://github.com/net-snmp/net-snmp"
 fuzzing_engines:
   - afl
   - honggfuzz
   - libfuzzer
+base_os_version: ubuntu-24-04

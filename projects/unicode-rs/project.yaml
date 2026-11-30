@@ -1,5 +1,5 @@
 homepage: "http://unicode-rs.github.io/"
-main_repo: "https://github.com/unicode-rs"
+main_repo: "https://github.com/unicode-rs/unicode-normalization"
 primary_contact: "manishsmail@gmail.com"
 sanitizers:
   - address
@@ -8,3 +8,4 @@ fuzzing_engines:
 language: rust
 auto_ccs:
   - "david@adalogics.com"
+base_os_version: ubuntu-24-04

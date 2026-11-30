@@ -18,11 +18,11 @@
 MVN_FLAGS="--no-transfer-progress -DskipTests"
 ALL_JARS=""
 LIBRARY_NAME="poi"
-GRADLE_FLAGS="-x javadoc -x test -Dfile.encoding=UTF-8 -Porg.gradle.java.installations.fromEnv=JAVA_HOME_11 --console=plain"
+GRADLE_FLAGS="-x javadoc -x test -Dfile.encoding=UTF-8 -Porg.gradle.java.installations.fromEnv=JAVA_HOME_17 --console=plain"
 
 echo Copy libraries for java.awt in place
 ls /usr/lib/x86_64-linux-gnu/
-cp /usr/lib/x86_64-linux-gnu/libXext.so.6* \
+cp -a /usr/lib/x86_64-linux-gnu/libXext.so.6* \
   /usr/lib/x86_64-linux-gnu/libX11.so.6* \
   /usr/lib/x86_64-linux-gnu/libXrender.so.1* \
   /usr/lib/x86_64-linux-gnu/libXtst.so.6* \
@@ -30,22 +30,26 @@ cp /usr/lib/x86_64-linux-gnu/libXext.so.6* \
   /usr/lib/x86_64-linux-gnu/libxcb.so.1* \
   /usr/lib/x86_64-linux-gnu/libXau.so.6* \
   /usr/lib/x86_64-linux-gnu/libXdmcp.so.6* \
+  /usr/lib/x86_64-linux-gnu/libbsd.so.0* \
+  /usr/lib/x86_64-linux-gnu/libmd.so.0* \
   /usr/lib/x86_64-linux-gnu/libfreetype.so.6* \
   /usr/lib/x86_64-linux-gnu/libpng16.so.16* \
+  /usr/lib/x86_64-linux-gnu/libbrotlidec.so.1* \
+  /usr/lib/x86_64-linux-gnu/libbrotlicommon.so.1* \
   ${OUT}/
 
 echo Main Java
 ${JAVA_HOME}/bin/java -version
 
-echo Java 11
-${JAVA_HOME_11}/bin/java -version
+echo Java 17
+${JAVA_HOME_17}/bin/java -version
 
 # Install the build servers' jazzer-api into the maven repository.
 pushd "/tmp"
 	${MVN} install:install-file -Dfile=${JAZZER_API_PATH} \
 		-DgroupId="com.code-intelligence" \
 		-DartifactId="jazzer-api" \
-		-Dversion="0.29.1" \
+		-Dversion="0.30.0" \
 		-Dpackaging=jar \
 		 ${MVN_FLAGS}
 popd
