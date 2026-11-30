@@ -16,8 +16,10 @@
 ################################################################################
 """Adds comments for PR to provide more information for approvers."""
 import base64
+import ipaddress
 import json
 import os
+import socket
 import subprocess
 import uuid
 
@@ -39,6 +41,11 @@ COMMITS_LIMIT = 50  # Only process the most recent 50 commits.
 
 def get_criticality_score(repo_url):
   """Gets the criticality score of the project."""
+  # SSRF guard: never fetch criticality for an untrusted URL that resolves to
+  # an internal/loopback/private/metadata address (see _is_safe_repo_url).
+  if not _is_safe_repo_url(repo_url):
+    print(f'Criticality score skipped for unsafe repo url: {repo_url}')
+    return 'N/A'
   # Criticality score does not support repo url ends with '.git'
   if repo_url.endswith('.git'):
     repo_url = repo_url[:-4]
@@ -63,6 +70,54 @@ def is_known_contributor(content, email):
   return (email == content.get('primary_contact') or
           email in content.get('vendor_ccs', []) or
           email in content.get('auto_ccs', []))
+
+
+def _is_forbidden_ssrf_host(hostname):
+  """Returns True if the host resolves to a non-public address.
+
+  Criticality score performs an outbound request to the untrusted main_repo URL
+  (an SSRF vector). We block loopback, private, link-local, reserved, and
+  multicast targets, as well as cloud metadata endpoints, before any fetch.
+  """
+  if not hostname:
+    return True
+  host = hostname.lower().strip('[]')
+  # Block cloud metadata / well-known internal names outright.
+  if host in ('localhost', 'metadata.google.internal',
+              'metadata.goog', 'instance-data'):
+    return True
+  try:
+    infos = socket.getaddrinfo(host, None)
+  except (socket.gaierror, UnicodeError):
+    # If we cannot resolve, fail closed.
+    return True
+  for info in infos:
+    addr = info[4][0]
+    try:
+      ip = ipaddress.ip_address(addr)
+    except ValueError:
+      return True
+    if (ip.is_private or ip.is_loopback or ip.is_link_local or
+        ip.is_reserved or ip.is_multicast or ip.is_unspecified):
+      return True
+  return False
+
+
+def _is_safe_repo_url(url):
+  """Validates that a repo URL is safe to fetch for criticality scoring.
+
+  Combines scheme validation with SSRF host filtering so an untrusted
+  project.yaml main_repo cannot redirect the request to internal services.
+  """
+  if url is None:
+    return False
+  if url.startswith('git@'):
+    # SSH remotes are not fetched by criticality_score; treat as non-http.
+    return False
+  parsed = urlparse(str(url))
+  if parsed.scheme not in ('https', 'http', 'git') or not parsed.netloc:
+    return False
+  return not _is_forbidden_ssrf_host(parsed.hostname)
 
 
 def _sanitize_repo_url(url):
