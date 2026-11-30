@@ -105,12 +105,20 @@ class CheckBaseOsTest(unittest.TestCase):
             'FROM gcr.io/oss-fuzz-base/base-builder-jvm:ubuntu-24-04\n'))
     self.assertEqual(check_base_os.check_project(project_dir), 0)
 
-  def test_rejects_multistage_when_any_oss_fuzz_from_mismatches(self):
-    """Fails if any OSS-Fuzz base-image FROM line lacks the ubuntu-24-04 tag."""
+  def test_accepts_multistage_when_all_oss_fuzz_froms_match(self):
+    """Accepts multi-stage Dockerfiles when every OSS-Fuzz FROM matches."""
     project_dir = self._write_project(
         project_yaml='language: go\nbase_os_version: ubuntu-24-04\n',
-        dockerfile=('FROM gcr.io/oss-fuzz-base/base-builder\n'
+        dockerfile=('FROM gcr.io/oss-fuzz-base/base-builder:ubuntu-24-04\n'
                     'FROM gcr.io/oss-fuzz-base/base-builder-go:ubuntu-24-04\n'))
+    self.assertEqual(check_base_os.check_project(project_dir), 0)
+
+  def test_rejects_multistage_when_any_oss_fuzz_from_mismatches(self):
+    """Fails if a later OSS-Fuzz base-image FROM line lacks ubuntu-24-04."""
+    project_dir = self._write_project(
+        project_yaml='language: go\nbase_os_version: ubuntu-24-04\n',
+        dockerfile=('FROM gcr.io/oss-fuzz-base/base-builder:ubuntu-24-04\n'
+                    'FROM gcr.io/oss-fuzz-base/base-builder-go\n'))
     self.assertEqual(check_base_os.check_project(project_dir), 1)
 
   def test_skips_disabled_project(self):
