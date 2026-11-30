@@ -16,30 +16,41 @@
 
 name: 'Check Base OS Consistency'
 
+permissions:
+  contents: read
+
 on:
   pull_request:
     paths:
       - 'projects/**'
+      - 'infra/ci/check_base_os.py'
+      - '.github/workflows/check_base_os.yml'
 
 jobs:
   check-consistency:
     runs-on: ubuntu-latest
+    env:
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
         with:
-          fetch-depth: 0 # Fetch all history to compare with main
+          fetch-depth: 0
 
       - name: Get changed project directories
         id: changed-projects
         run: |
-          # Get the list of changed files compared to the target branch
-          # and filter for unique directories under 'projects/'.
-          CHANGED_DIRS=$(git diff --name-only ${GITHUB_BASE_REF} ${GITHUB_HEAD_REF} | \
-            grep '^projects/' | \
-            xargs -n 1 dirname | \
+          set -euo pipefail
+          CHANGED_DIRS=$(git diff --name-only "${BASE_SHA}...${HEAD_SHA}" | \
+            awk -F/ '$1 == "projects" && NF >= 3 { print $1 "/" $2 }' | \
             sort -u)
-          echo "changed_dirs=${CHANGED_DIRS}" >> $GITHUB_OUTPUT
+          DELIM="EOF_$(uuidgen)"
+          {
+            echo "changed_dirs<<${DELIM}"
+            echo "${CHANGED_DIRS}"
+            echo "${DELIM}"
+          } >> "${GITHUB_OUTPUT}"
 
       - name: Set up Python
         uses: actions/setup-python@v6
@@ -52,12 +63,17 @@ jobs:
       - name: Check each modified project
         if: steps.changed-projects.outputs.changed_dirs != ''
         run: |
+          set -euo pipefail
           EXIT_CODE=0
-          for project_dir in ${STEPS_CHANGED_PROJECTS_OUTPUTS_CHANGED_DIRS};
-          do
+          while IFS= read -r project_dir; do
+            [ -n "${project_dir}" ] || continue
+            if [ ! -d "${project_dir}" ]; then
+              echo "--- Skipping deleted directory ${project_dir} ---"
+              continue
+            fi
             echo "--- Checking ${project_dir} ---"
             python3 infra/ci/check_base_os.py "${project_dir}" || EXIT_CODE=$?
-          done
-          exit $EXIT_CODE
+          done <<< "${CHANGED_DIRS}"
+          exit "${EXIT_CODE}"
         env:
-          STEPS_CHANGED_PROJECTS_OUTPUTS_CHANGED_DIRS: ${{ steps.changed-projects.outputs.changed_dirs }}
+          CHANGED_DIRS: ${{ steps.changed-projects.outputs.changed_dirs }}
