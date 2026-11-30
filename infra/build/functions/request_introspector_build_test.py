@@ -94,7 +94,7 @@ base_os_version: {base_os_version}
   @mock.patch('request_build.run_build', return_value={'id': 'mock-build-id'})
   def test_get_build_steps_defaults_to_ubuntu_24_04(self, mock_run_build):
     """Test that introspector builds default to ubuntu-24-04 when omitted."""
-    project_name = 'example-default'
+    project_name = 'example'
     project_yaml_contents = ('homepage: https://my-api.example.com\n'
                              'main_repo: https://github.com/example/my-api\n'
                              'language: c++\n'
