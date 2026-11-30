@@ -37,7 +37,7 @@ COPY extract-fonts.sh /work/extract-fonts.sh
 RUN cd /work && /bin/bash extract-fonts.sh && rm extract-fonts.sh
 
 
-FROM gcr.io/oss-fuzz-base/base-builder-jvm
+FROM gcr.io/oss-fuzz-base/base-builder-jvm:ubuntu-24-04
 
 COPY --from=base /work/*_seed_corpus.zip $SRC
 

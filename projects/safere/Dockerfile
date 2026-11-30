@@ -14,7 +14,7 @@
 #
 ################################################################################
 
-FROM gcr.io/oss-fuzz-base/base-builder-jvm
+FROM gcr.io/oss-fuzz-base/base-builder-jvm:ubuntu-24-04
 
 # SafeRE requires JDK 26 to build from source (see .sdkmanrc and README.md)
 # Download and install Eclipse Temurin 26
