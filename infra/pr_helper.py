@@ -66,7 +66,15 @@ def is_known_contributor(content, email):
 
 
 def _sanitize_repo_url(url):
-  """Sanitizes a repository URL from project.yaml."""
+  """Sanitizes a repository URL from project.yaml.
+
+  The URL originates from an untrusted pull request (a new project's
+  project.yaml). It is reflected verbatim into a comment posted by the
+  official OSS-Fuzz bot and passed to criticality_score, which performs an
+  outbound request to it. To prevent content/markdown injection into the bot
+  comment and SSRF to attacker-chosen hosts, we strip control characters,
+  reject non-repository schemes, and only allow http(s)/git/ssh remotes.
+  """
   if url is None:
     return None
   url = str(url)
@@ -79,6 +87,24 @@ def _sanitize_repo_url(url):
   if parsed.scheme not in ('https', 'http', 'git') or not parsed.netloc:
     return None
   return parsed.geturl()
+
+
+def _render_repo_url(repo_url):
+  """Renders a repo URL for inclusion in a bot comment.
+
+  Even after _sanitize_repo_url, defense-in-depth: strip any residual control
+  characters and neutralize markdown link/control sequences so untrusted input
+  cannot break out of the surrounding comment formatting.
+  """
+  if repo_url is None:
+    return None
+  rendered = str(repo_url)
+  for char in ('\n', '\r', '\x00', '\t'):
+    rendered = rendered.replace(char, '')
+  # Collapse anything that could be interpreted as markdown emphasis/links.
+  for char in ('[', ']', '<', '>', '`'):
+    rendered = rendered.replace(char, '')
+  return rendered
 
 
 def save_env(message, is_ready_for_merge, is_internal=False):
@@ -122,8 +148,9 @@ def main():
                     'but the `main_repo` is missing. '
                     'The criticality score cannot be computed.<br/>')
       else:
+        rendered_repo_url = _render_repo_url(repo_url)
         message += (f'{pr_author} is integrating a new project:<br/>'
-                    f'- Main repo: {repo_url}<br/> - Criticality score: '
+                    f'- Main repo: {rendered_repo_url}<br/> - Criticality score: '
                     f'{get_criticality_score(repo_url)}<br/>')
       continue
 

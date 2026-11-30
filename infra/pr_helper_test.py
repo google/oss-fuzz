@@ -206,6 +206,39 @@ class SanitizeRepoUrlTest(unittest.TestCase):
     self.assertEqual(result, 'git@github.com:google/repo.gitEVIL=1')
 
 
+class RenderRepoUrlTest(unittest.TestCase):
+  """Verify _render_repo_url neutralizes markdown/control injection."""
+
+  def test_none_returns_none(self):
+    """None input returns None."""
+    self.assertIsNone(pr_helper._render_repo_url(None))
+
+  def test_plain_url_unchanged(self):
+    """A clean https URL passes through unchanged."""
+    url = 'https://github.com/google/oss-fuzz'
+    self.assertEqual(pr_helper._render_repo_url(url), url)
+
+  def test_markdown_link_breakout_neutralized(self):
+    """Bracket/angle/backtick sequences cannot break out of the comment."""
+    url = 'https://github.com/x/y](https://evil.com)'
+    result = pr_helper._render_repo_url(url)
+    self.assertNotIn('[', result)
+    self.assertNotIn(']', result)
+    self.assertNotIn('](', result)
+
+  def test_control_chars_stripped(self):
+    """Newlines, carriage returns, tabs, and null bytes are removed."""
+    result = pr_helper._render_repo_url('https://a/b\nX=1\rY=2\tZ\x00')
+    for char in ('\n', '\r', '\t', '\x00'):
+      self.assertNotIn(char, result)
+
+  def test_angle_brackets_and_backticks_removed(self):
+    """HTML/`<code>` breakout characters are stripped."""
+    result = pr_helper._render_repo_url('https://a/<b>`c`')
+    for char in ('<', '>', '`'):
+      self.assertNotIn(char, result)
+
+
 class IsKnownContributorTest(unittest.TestCase):
   """Verify contact-list matching in is_known_contributor."""
 
