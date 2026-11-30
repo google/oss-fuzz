@@ -64,6 +64,19 @@ class BuildImageImplTest(unittest.TestCase):
     self.assertTrue(common_utils.build_image_impl(project, pull=True))
     mock_pull_images.assert_called_with('c++')
 
+  @mock.patch('common_utils.docker_pull', return_value=True)
+  def test_pull_images_uses_default_base_os_version(self, mock_docker_pull):
+    """Tests that pull_images pulls the default Ubuntu 24.04 tagged images."""
+    self.assertTrue(common_utils.pull_images('go'))
+    pulled_images = [call.args[0] for call in mock_docker_pull.call_args_list]
+    expected_tag = constants.DEFAULT_BASE_OS_VERSION
+    self.assertIn(f'gcr.io/oss-fuzz-base/base-builder:{expected_tag}',
+                  pulled_images)
+    self.assertIn(f'gcr.io/oss-fuzz-base/base-builder-go:{expected_tag}',
+                  pulled_images)
+    for image in pulled_images:
+      self.assertTrue(image.endswith(f':{expected_tag}'))
+
   @mock.patch('common_utils.docker_build')
   def test_base_image(self, mock_docker_build):
     """Tests that build_image_impl works as intended with a base-image."""
@@ -73,8 +86,12 @@ class BuildImageImplTest(unittest.TestCase):
     build_dir = os.path.join(common_utils.OSS_FUZZ_DIR,
                              'infra/base-images/base-image')
     mock_docker_build.assert_called_with([
-        '-t', 'gcr.io/oss-fuzz-base/base-image', '--file',
-        os.path.join(build_dir, 'Dockerfile'), build_dir
+        '-t', 'gcr.io/oss-fuzz-base/base-image', '-t',
+        f'gcr.io/oss-fuzz-base/base-image:{constants.DEFAULT_BASE_OS_VERSION}',
+        '--file',
+        os.path.join(build_dir,
+                     f'{constants.DEFAULT_BASE_OS_VERSION}.Dockerfile'),
+        build_dir
     ])
 
   @mock.patch('common_utils.docker_build')
@@ -242,3 +259,20 @@ class ProjectTest(fake_filesystem_unittest.TestCase):
   def test_language_external_project(self):
     """Tests that language works as intended for an external project."""
     self.assertEqual(self.external_project.language, 'c++')
+
+  def test_base_os_version_default(self):
+    """Tests that base_os_version defaults to ubuntu-24-04 when omitted."""
+    self.assertEqual(self.internal_project.base_os_version,
+                     constants.DEFAULT_BASE_OS_VERSION)
+    project_yaml_path = os.path.join(self.internal_project.path, 'project.yaml')
+    self.fs.create_file(project_yaml_path, contents='language: c++\n')
+    self.assertEqual(self.internal_project.base_os_version,
+                     constants.DEFAULT_BASE_OS_VERSION)
+
+  def test_base_os_version_explicit(self):
+    """Tests that explicit base_os_version in project.yaml is honored."""
+    project_yaml_path = os.path.join(self.internal_project.path, 'project.yaml')
+    self.fs.create_file(
+        project_yaml_path,
+        contents='language: c++\nbase_os_version: ubuntu-20-04\n')
+    self.assertEqual(self.internal_project.base_os_version, 'ubuntu-20-04')

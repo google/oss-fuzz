@@ -447,9 +447,10 @@ def _do_build_type_builds(args, config, credentials, build_type, projects):
           (project_name, 'No compatible sanitizers or engines'))
       continue
 
-    # Check if project's base_os_version matches the current build version.
-    project_base_os = project_yaml.get('base_os_version', 'legacy')
-    current_build_version = config.base_image_tag or 'legacy'
+    project_base_os = project_yaml.get('base_os_version',
+                                       build_project.DEFAULT_BASE_OS_VERSION)
+    current_build_version = (config.base_image_tag or
+                             build_project.DEFAULT_BASE_OS_VERSION)
 
     if project_base_os != current_build_version:
       skipped_projects.append(
