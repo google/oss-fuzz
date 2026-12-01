@@ -71,7 +71,8 @@ def get_build_steps(project_name, timestamp=None):
   project_yaml, dockerfile_lines = get_project_data(project_name)
   build_config = build_project.Config(
       build_type=build_project.FUZZING_BUILD_TYPE,
-      base_image_tag=project_yaml.get('base_os_version', None))
+      base_image_tag=project_yaml.get('base_os_version',
+                                      build_project.DEFAULT_BASE_OS_VERSION))
 
   return build_project.get_build_steps(project_name,
                                        project_yaml,

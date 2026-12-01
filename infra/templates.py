@@ -105,6 +105,7 @@ EXTERNAL_BUILD_TEMPLATE = """\
 
 EXTERNAL_PROJECT_YAML_TEMPLATE = """\
 language: %(language)s
+base_os_version: ubuntu-24-04
 """
 
 TEMPLATES = {

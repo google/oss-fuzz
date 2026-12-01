@@ -8,50 +8,6 @@ steps:
   - '-t'
   - gcr.io/oss-fuzz-base/cifuzz-base:v1
   - '-t'
-  - 'gcr.io/oss-fuzz-base/cifuzz-base:infrastructure-public-image-v1-$BUILD_ID'
-  - '-f'
-  - infra/cifuzz/cifuzz-base/Dockerfile
-  - .
-- name: 'gcr.io/cloud-builders/docker'
-  args:
-  - build
-  - '-t'
-  - gcr.io/oss-fuzz-base/cifuzz-build-fuzzers
-  - '-t'
-  - gcr.io/oss-fuzz-base/cifuzz-build-fuzzers:v1
-  - '-t'
-  - 'gcr.io/oss-fuzz-base/cifuzz-build-fuzzers:infrastructure-public-image-v1-$BUILD_ID'
-  - '-t'
-  - gcr.io/oss-fuzz-base/clusterfuzzlite-build-fuzzers
-  - '-t'
-  - gcr.io/oss-fuzz-base/clusterfuzzlite-build-fuzzers:v1
-  - '-t'
-  - 'gcr.io/oss-fuzz-base/clusterfuzzlite-build-fuzzers:infrastructure-public-image-v1-$BUILD_ID'
-  - '-f'
-  - infra/build_fuzzers.Dockerfile
-  - infra
-- name: 'gcr.io/cloud-builders/docker'
-  args:
-  - build
-  - '-t'
-  - gcr.io/oss-fuzz-base/cifuzz-run-fuzzers
-  - '-t'
-  - gcr.io/oss-fuzz-base/cifuzz-run-fuzzers:v1
-  - '-t'
-  - 'gcr.io/oss-fuzz-base/cifuzz-run-fuzzers:infrastructure-public-image-v1-$BUILD_ID'
-  - '-t'
-  - gcr.io/oss-fuzz-base/clusterfuzzlite-run-fuzzers
-  - '-t'
-  - gcr.io/oss-fuzz-base/clusterfuzzlite-run-fuzzers:v1
-  - '-t'
-  - 'gcr.io/oss-fuzz-base/clusterfuzzlite-run-fuzzers:infrastructure-public-image-v1-$BUILD_ID'
-  - '-f'
-  - infra/run_fuzzers.Dockerfile
-  - infra
-- name: 'gcr.io/cloud-builders/docker'
-  args:
-  - build
-  - '-t'
   - gcr.io/oss-fuzz-base/cifuzz-base:ubuntu-24-04-v1
   - '-t'
   - gcr.io/oss-fuzz-base/cifuzz-base:ubuntu-24-04
@@ -64,17 +20,25 @@ steps:
   args:
   - build
   - '-t'
-  - gcr.io/oss-fuzz-base/clusterfuzzlite-build-fuzzers:ubuntu-24-04-v1
+  - gcr.io/oss-fuzz-base/cifuzz-build-fuzzers
   - '-t'
-  - gcr.io/oss-fuzz-base/clusterfuzzlite-build-fuzzers:ubuntu-24-04
-  - '-t'
-  - 'gcr.io/oss-fuzz-base/clusterfuzzlite-build-fuzzers:infrastructure-public-image-ubuntu-24-04-$BUILD_ID'
+  - gcr.io/oss-fuzz-base/cifuzz-build-fuzzers:v1
   - '-t'
   - gcr.io/oss-fuzz-base/cifuzz-build-fuzzers:ubuntu-24-04-v1
   - '-t'
   - gcr.io/oss-fuzz-base/cifuzz-build-fuzzers:ubuntu-24-04
   - '-t'
   - 'gcr.io/oss-fuzz-base/cifuzz-build-fuzzers:infrastructure-public-image-ubuntu-24-04-$BUILD_ID'
+  - '-t'
+  - gcr.io/oss-fuzz-base/clusterfuzzlite-build-fuzzers
+  - '-t'
+  - gcr.io/oss-fuzz-base/clusterfuzzlite-build-fuzzers:v1
+  - '-t'
+  - gcr.io/oss-fuzz-base/clusterfuzzlite-build-fuzzers:ubuntu-24-04-v1
+  - '-t'
+  - gcr.io/oss-fuzz-base/clusterfuzzlite-build-fuzzers:ubuntu-24-04
+  - '-t'
+  - 'gcr.io/oss-fuzz-base/clusterfuzzlite-build-fuzzers:infrastructure-public-image-ubuntu-24-04-$BUILD_ID'
   - '-f'
   - infra/build_fuzzers.ubuntu-24-04.Dockerfile
   - infra
@@ -82,40 +46,28 @@ steps:
   args:
   - build
   - '-t'
-  - gcr.io/oss-fuzz-base/clusterfuzzlite-run-fuzzers:ubuntu-24-04-v1
+  - gcr.io/oss-fuzz-base/cifuzz-run-fuzzers
   - '-t'
-  - gcr.io/oss-fuzz-base/clusterfuzzlite-run-fuzzers:ubuntu-24-04
-  - '-t'
-  - 'gcr.io/oss-fuzz-base/clusterfuzzlite-run-fuzzers:infrastructure-public-image-ubuntu-24-04-$BUILD_ID'
+  - gcr.io/oss-fuzz-base/cifuzz-run-fuzzers:v1
   - '-t'
   - gcr.io/oss-fuzz-base/cifuzz-run-fuzzers:ubuntu-24-04-v1
   - '-t'
   - gcr.io/oss-fuzz-base/cifuzz-run-fuzzers:ubuntu-24-04
   - '-t'
   - 'gcr.io/oss-fuzz-base/cifuzz-run-fuzzers:infrastructure-public-image-ubuntu-24-04-$BUILD_ID'
+  - '-t'
+  - gcr.io/oss-fuzz-base/clusterfuzzlite-run-fuzzers
+  - '-t'
+  - gcr.io/oss-fuzz-base/clusterfuzzlite-run-fuzzers:v1
+  - '-t'
+  - gcr.io/oss-fuzz-base/clusterfuzzlite-run-fuzzers:ubuntu-24-04-v1
+  - '-t'
+  - gcr.io/oss-fuzz-base/clusterfuzzlite-run-fuzzers:ubuntu-24-04
+  - '-t'
+  - 'gcr.io/oss-fuzz-base/clusterfuzzlite-run-fuzzers:infrastructure-public-image-ubuntu-24-04-$BUILD_ID'
   - '-f'
   - infra/run_fuzzers.ubuntu-24-04.Dockerfile
   - infra
-- name: 'gcr.io/cloud-builders/docker'
-  args:
-  - push
-  - 'gcr.io/oss-fuzz-base/cifuzz-base:infrastructure-public-image-v1-$BUILD_ID'
-- name: 'gcr.io/cloud-builders/docker'
-  args:
-  - push
-  - 'gcr.io/oss-fuzz-base/cifuzz-build-fuzzers:infrastructure-public-image-v1-$BUILD_ID'
-- name: 'gcr.io/cloud-builders/docker'
-  args:
-  - push
-  - 'gcr.io/oss-fuzz-base/clusterfuzzlite-build-fuzzers:infrastructure-public-image-v1-$BUILD_ID'
-- name: 'gcr.io/cloud-builders/docker'
-  args:
-  - push
-  - 'gcr.io/oss-fuzz-base/cifuzz-run-fuzzers:infrastructure-public-image-v1-$BUILD_ID'
-- name: 'gcr.io/cloud-builders/docker'
-  args:
-  - push
-  - 'gcr.io/oss-fuzz-base/clusterfuzzlite-run-fuzzers:infrastructure-public-image-v1-$BUILD_ID'
 - name: 'gcr.io/cloud-builders/docker'
   args:
   - push
@@ -123,19 +75,19 @@ steps:
 - name: 'gcr.io/cloud-builders/docker'
   args:
   - push
-  - 'gcr.io/oss-fuzz-base/clusterfuzzlite-build-fuzzers:infrastructure-public-image-ubuntu-24-04-$BUILD_ID'
-- name: 'gcr.io/cloud-builders/docker'
-  args:
-  - push
   - 'gcr.io/oss-fuzz-base/cifuzz-build-fuzzers:infrastructure-public-image-ubuntu-24-04-$BUILD_ID'
 - name: 'gcr.io/cloud-builders/docker'
   args:
   - push
-  - 'gcr.io/oss-fuzz-base/clusterfuzzlite-run-fuzzers:infrastructure-public-image-ubuntu-24-04-$BUILD_ID'
+  - 'gcr.io/oss-fuzz-base/clusterfuzzlite-build-fuzzers:infrastructure-public-image-ubuntu-24-04-$BUILD_ID'
 - name: 'gcr.io/cloud-builders/docker'
   args:
   - push
   - 'gcr.io/oss-fuzz-base/cifuzz-run-fuzzers:infrastructure-public-image-ubuntu-24-04-$BUILD_ID'
+- name: 'gcr.io/cloud-builders/docker'
+  args:
+  - push
+  - 'gcr.io/oss-fuzz-base/clusterfuzzlite-run-fuzzers:infrastructure-public-image-ubuntu-24-04-$BUILD_ID'
 images:
 - gcr.io/oss-fuzz-base/cifuzz-base
 - gcr.io/oss-fuzz-base/cifuzz-base:v1

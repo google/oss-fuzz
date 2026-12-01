@@ -33,7 +33,37 @@ TEST_BUILD_STAMP = '20261130120000'
 
 
 class BaseImagesTest(unittest.TestCase):
-  """Tests base image build steps, lifecycle tags, and manifest push order."""
+  """Tests base image configuration, lifecycle tags, and manifest push order."""
+
+  def test_default_version_is_ubuntu_24_04(self):
+    """Verifies Ubuntu 24.04 is the default and Ubuntu 20.04 stays supported."""
+    self.assertEqual(base_images.DEFAULT_VERSION, 'ubuntu-24-04')
+    self.assertEqual(base_images.SUPPORTED_VERSIONS,
+                     ('ubuntu-20-04', 'ubuntu-24-04'))
+
+  def test_default_version_tags_include_version_v1_and_latest(self):
+    """Default version images receive :ubuntu-24-04, :v1, and :latest tags."""
+    config = base_images.ImageConfig(name='base-builder',
+                                     version='ubuntu-24-04')
+    self.assertEqual(
+        config.dockerfile_path,
+        os.path.join('infra', 'base-images', 'base-builder',
+                     'ubuntu-24-04.Dockerfile'))
+    self.assertEqual(config.final_tag, 'ubuntu-24-04')
+    self.assertEqual(config.full_image_tags, [
+        'gcr.io/oss-fuzz-base/base-builder:ubuntu-24-04',
+        'gcr.io/oss-fuzz-base/base-builder:v1',
+        'gcr.io/oss-fuzz-base/base-builder:latest',
+    ])
+
+  def test_non_default_version_tags_only_version(self):
+    """Non-default version images only receive their versioned tag."""
+    config = base_images.ImageConfig(name='base-builder',
+                                     version='ubuntu-20-04')
+    self.assertEqual(config.final_tag, 'ubuntu-20-04')
+    self.assertEqual(config.full_image_tags, [
+        'gcr.io/oss-fuzz-base/base-builder:ubuntu-20-04',
+    ])
 
   def test_lifecycle_tag_helpers(self):
     """Formats version and architecture infrastructure lifecycle tags."""
@@ -61,6 +91,9 @@ class BaseImagesTest(unittest.TestCase):
         f'gcr.io/oss-fuzz-base/base-image:{lifecycle_tag}',
         base_image_args,
     )
+    for expected_tag in ('ubuntu-24-04', 'v1', 'latest'):
+      self.assertIn(f'gcr.io/oss-fuzz-base/base-image:{expected_tag}',
+                    base_image_args)
     base_builder_args = steps[2]['args']
     self.assertNotIn(
         f'gcr.io/oss-fuzz-base/base-builder:{lifecycle_tag}',
@@ -99,9 +132,10 @@ class BaseImagesTest(unittest.TestCase):
     ]
     self.assertEqual(push_args, expected_push_args)
 
-  def _assert_version_lifecycle_pushes(self, target_tag, steps, images_to_push):
+  def _assert_version_lifecycle_pushes(self, version, manifest_tags, steps,
+                                       images_to_push):
     """Asserts every image pushes its lifecycle tag before any active tag."""
-    lifecycle_tag = base_images.get_lifecycle_tag(target_tag, TEST_BUILD_STAMP)
+    lifecycle_tag = base_images.get_lifecycle_tag(version, TEST_BUILD_STAMP)
     push_steps = {
         step['args'][1]: step for step in steps if step['args'][:1] == ['push']
     }
@@ -119,50 +153,73 @@ class BaseImagesTest(unittest.TestCase):
         for step in steps
         if step['args'][:2] == ['manifest', 'push']
     ]
-    for manifest_name in base_images.MANIFEST_IMAGE_NAMES:
-      for arch in (base_images.AMD64_ARCH_SUFFIX,
-                   base_images.ARM64_ARCH_SUFFIX):
-        arch_tag = base_images.get_arch_lifecycle_tag(target_tag, arch,
-                                                      TEST_BUILD_STAMP)
-        self.assertIn(f'gcr.io/oss-fuzz-base/{manifest_name}:{arch_tag}',
-                      push_steps)
-      self.assertLess(
-          manifest_pushes.index(
-              f'gcr.io/oss-fuzz-base/{manifest_name}:{lifecycle_tag}'),
-          manifest_pushes.index(
-              f'gcr.io/oss-fuzz-base/{manifest_name}:{target_tag}'),
-      )
+    for target_tag in manifest_tags:
+      target_lifecycle_tag = base_images.get_lifecycle_tag(
+          target_tag, TEST_BUILD_STAMP)
+      for manifest_name in base_images.MANIFEST_IMAGE_NAMES:
+        self.assertNotIn(f'gcr.io/oss-fuzz-base/{manifest_name}:{target_tag}',
+                         images_to_push)
+        for arch in (base_images.AMD64_ARCH_SUFFIX,
+                     base_images.ARM64_ARCH_SUFFIX):
+          arch_tag = base_images.get_arch_lifecycle_tag(target_tag, arch,
+                                                        TEST_BUILD_STAMP)
+          self.assertIn(f'gcr.io/oss-fuzz-base/{manifest_name}:{arch_tag}',
+                        push_steps)
+        self.assertLess(
+            manifest_pushes.index(
+                f'gcr.io/oss-fuzz-base/{manifest_name}:{target_lifecycle_tag}'),
+            manifest_pushes.index(
+                f'gcr.io/oss-fuzz-base/{manifest_name}:{target_tag}'),
+        )
 
   @mock.patch('base_images.get_build_stamp', return_value=TEST_BUILD_STAMP)
   @mock.patch('base_images.run_build')
-  def test_base_builder_pushes_lifecycle_tags_before_images_field(
+  def test_base_builder_triggers_expected_versions_and_lifecycle_order(
       self, mock_run_build, _):
-    """Every version pushes lifecycle tags in steps before GCB images push."""
+    """Pushes lifecycle tags before active tags without clobbering manifests."""
     base_images.base_builder(None, None)
     self.assertEqual(mock_run_build.call_count,
                      len(base_images.SUPPORTED_VERSIONS))
 
-    expected_target_by_version = {
-        'legacy': 'v1',
-        'ubuntu-20-04': 'ubuntu-20-04',
-        'ubuntu-24-04': 'ubuntu-24-04',
-    }
     calls_by_version = {
         call.kwargs['build_version']: call
         for call in mock_run_build.call_args_list
     }
     self.assertEqual(set(calls_by_version.keys()),
-                     set(expected_target_by_version.keys()))
+                     {'ubuntu-20-04', 'ubuntu-24-04'})
 
-    for version, target_tag in expected_target_by_version.items():
-      steps, images_to_push = calls_by_version[version].args[:2]
-      self._assert_version_lifecycle_pushes(target_tag, steps, images_to_push)
+    u20_steps, u20_images = calls_by_version['ubuntu-20-04'].args[:2]
+    self.assertIn('gcr.io/oss-fuzz-base/base-image:ubuntu-20-04', u20_images)
+    self.assertIn('gcr.io/oss-fuzz-base/base-builder-go:ubuntu-20-04',
+                  u20_images)
+    self.assertNotIn('gcr.io/oss-fuzz-base/base-image:v1', u20_images)
+    self.assertNotIn('gcr.io/oss-fuzz-base/base-image:latest', u20_images)
+    self.assertEqual(len(u20_images), len(set(u20_images)))
+    self._assert_version_lifecycle_pushes('ubuntu-20-04', ['ubuntu-20-04'],
+                                          u20_steps, u20_images)
+
+    u24_steps, u24_images = calls_by_version['ubuntu-24-04'].args[:2]
+    for expected_tag in ('ubuntu-24-04', 'v1', 'latest'):
+      self.assertIn(f'gcr.io/oss-fuzz-base/base-image:{expected_tag}',
+                    u24_images)
+      self.assertIn(f'gcr.io/oss-fuzz-base/base-clang:{expected_tag}',
+                    u24_images)
+      self.assertIn(f'gcr.io/oss-fuzz-base/base-builder-go:{expected_tag}',
+                    u24_images)
+      self.assertIn(f'gcr.io/oss-fuzz-base/base-runner-debug:{expected_tag}',
+                    u24_images)
+      self.assertIn(f'gcr.io/oss-fuzz-base/indexer:{expected_tag}', u24_images)
+    self.assertEqual(len(u24_images), len(set(u24_images)))
+    self._assert_version_lifecycle_pushes('ubuntu-24-04',
+                                          ['ubuntu-24-04', 'v1', 'latest'],
+                                          u24_steps, u24_images)
 
   @mock.patch('base_images.get_build_stamp', return_value=TEST_BUILD_STAMP)
   @mock.patch('base_images.run_build')
   def test_no_push_skips_lifecycle_and_manifest_pushes(self, mock_run_build, _):
     """Ensures no_push=True omits docker push and manifest push steps."""
     base_images.base_builder(None, None, no_push=True)
+    self.assertEqual(mock_run_build.call_count, 2)
     for call in mock_run_build.call_args_list:
       steps = call.args[0]
       self.assertTrue(call.kwargs['no_push'])
@@ -182,7 +239,7 @@ class BaseImagesTest(unittest.TestCase):
         for step in config['steps']
         if step['args'][:1] == ['push']
     ]
-    self.assertEqual(len(push_targets), 10)
+    self.assertEqual(len(push_targets), 5)
     for target in push_targets:
       self.assertIn(f':{base_images.LIFECYCLE_TAG_PREFIX}-', target)
       self.assertNotIn(target, config['images'])

@@ -44,16 +44,9 @@ ARM64_ARCH_SUFFIX = 'arm64v8'
 BUILD_STAMP_FORMAT = '%Y%m%d%H%M%S'
 TIMEOUT = '21600'  # 6 hours
 
-# Defines the Ubuntu versions supported by the build infrastructure.
-# 'legacy' refers to the unversioned, default image.
-# Note: This list indicates build capability, not production readiness.
-# A version is only ready for general use after being fully enabled in
-# ClusterFuzz.
-SUPPORTED_VERSIONS = ('legacy', 'ubuntu-20-04', 'ubuntu-24-04')
+SUPPORTED_VERSIONS = ('ubuntu-20-04', 'ubuntu-24-04')
 
-# Define which of the supported versions is considered the default.
-# This version will receive the ':v1' tag.
-DEFAULT_VERSION = 'legacy'
+DEFAULT_VERSION = 'ubuntu-24-04'
 
 # Defines the dependency graph for base images.
 IMAGE_DEPENDENCIES = {
@@ -116,16 +109,24 @@ class ImageConfig:
 
   @property
   def final_tag(self) -> str:
-    """
-        Returns the final tag for the image, using ':v1' for the default
-        version and the version name for others.
-        """
-    return MAJOR_TAG if self.version == DEFAULT_VERSION else self.version
+    """Returns the primary version tag for the image."""
+    return MAJOR_TAG if self.version == 'legacy' else self.version
 
   @property
   def full_image_name_with_tag(self) -> str:
-    """Returns the full GCR image name with the final tag."""
+    """Returns the full GCR image name with the primary version tag."""
     return f'{IMAGE_NAME_PREFIX}{self.name}:{self.final_tag}'
+
+  @property
+  def full_image_tags(self) -> list[str]:
+    """Returns all GCR image tags to apply and push for this image version."""
+    tags = [self.full_image_name_with_tag]
+    if self.version == DEFAULT_VERSION:
+      for alias_tag in (MAJOR_TAG, LATEST_TAG):
+        alias_name = f'{IMAGE_NAME_PREFIX}{self.name}:{alias_tag}'
+        if alias_name not in tags:
+          tags.append(alias_name)
+    return tags
 
 
 # Definitions of the base images to be built.
@@ -244,9 +245,7 @@ def _build_image_steps_with_ids(
   build_ids = {}
 
   for image_config in images:
-    tags = [image_config.full_image_name_with_tag]
-    if image_config.version == 'legacy':
-      tags.append(f'{IMAGE_NAME_PREFIX}{image_config.name}:{LATEST_TAG}')
+    tags = list(image_config.full_image_tags)
     if lifecycle_tag and image_config.name not in MANIFEST_IMAGE_NAMES:
       tags.append(f'{IMAGE_NAME_PREFIX}{image_config.name}:{lifecycle_tag}')
 
@@ -427,6 +426,16 @@ def get_image_push_architecture_manifest_steps(image: str,
   return steps
 
 
+def get_manifest_tags(version: str) -> list[str]:
+  """Returns the tags that should receive multi-architecture manifest lists."""
+  manifest_tags = [version]
+  if version == DEFAULT_VERSION:
+    for alias_tag in (MAJOR_TAG, LATEST_TAG):
+      if alias_tag not in manifest_tags:
+        manifest_tags.append(alias_tag)
+  return manifest_tags
+
+
 def base_builder(event, context, dry_run: bool = False, no_push: bool = False):
   """Cloud function entry point.
 
@@ -439,34 +448,32 @@ def base_builder(event, context, dry_run: bool = False, no_push: bool = False):
   for version in SUPPORTED_VERSIONS:
     logging.info('Starting build for version: %s', version)
 
-    target_tag = MAJOR_TAG if version == DEFAULT_VERSION else version
-    lifecycle_tag = get_lifecycle_tag(target_tag, build_stamp)
+    lifecycle_tag = get_lifecycle_tag(version, build_stamp)
+    manifest_tags = get_manifest_tags(version)
+    manifest_image_tags = {
+        f'{IMAGE_NAME_PREFIX}{name}:{tag}' for name in MANIFEST_IMAGE_NAMES
+        for tag in manifest_tags
+    }
 
     version_images = [
         ImageConfig(version=version, **def_args) for def_args in BASE_IMAGE_DEFS
     ]
     steps, build_ids = _build_image_steps_with_ids(version_images,
                                                    lifecycle_tag=lifecycle_tag)
-    images_to_push = [img.full_image_name_with_tag for img in version_images]
-
-    if version == DEFAULT_VERSION:
-      images_to_push.extend([
-          f'{IMAGE_NAME_PREFIX}{img.name}:{LATEST_TAG}'
-          for img in version_images
-      ])
+    images_to_push = [
+        tag for img in version_images for tag in img.full_image_tags
+        if tag not in manifest_image_tags
+    ]
 
     if not no_push:
       steps.extend(
           get_lifecycle_push_steps(version_images, build_ids, lifecycle_tag))
-      logging.info('Adding multi-architecture manifest steps for tag: %s',
-                   target_tag)
-      steps.extend(
-          get_images_architecture_manifest_steps(target_tag,
-                                                 build_stamp=build_stamp))
-      images_to_push.extend([
-          f'{IMAGE_NAME_PREFIX}{name}:{target_tag}'
-          for name in MANIFEST_IMAGE_NAMES
-      ])
+      for target_tag in manifest_tags:
+        logging.info('Adding multi-architecture manifest steps for tag: %s',
+                     target_tag)
+        steps.extend(
+            get_images_architecture_manifest_steps(target_tag,
+                                                   build_stamp=build_stamp))
 
     logging.info('Triggering GCB build for version: %s', version)
     run_build(steps,

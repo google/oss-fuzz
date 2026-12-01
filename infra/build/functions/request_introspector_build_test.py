@@ -91,6 +91,40 @@ base_os_version: {base_os_version}
     self.assertTrue(found_build_check_step,
                     'Introspector build step not found.')
 
+  @mock.patch('request_build.run_build', return_value={'id': 'mock-build-id'})
+  def test_get_build_steps_defaults_to_ubuntu_24_04(self, mock_run_build):
+    """Test that introspector builds default to ubuntu-24-04 when omitted."""
+    project_name = 'example'
+    project_yaml_contents = ('homepage: https://my-api.example.com\n'
+                             'main_repo: https://github.com/example/my-api\n'
+                             'language: c++\n'
+                             'fuzzing_engines:\n'
+                             '  - libfuzzer\n'
+                             'sanitizers:\n'
+                             '  - address\n')
+    dockerfile_contents = 'FROM gcr.io/oss-fuzz-base/base-builder:ubuntu-24-04'
+
+    with mock.patch('request_build.get_project_data') as mock_get_project_data:
+      mock_get_project_data.return_value = (
+          yaml.safe_load(project_yaml_contents), dockerfile_contents)
+      event = {'data': base64.b64encode(project_name.encode('utf-8'))}
+      with mock.patch('google.auth.default', return_value=(None, 'oss-fuzz')):
+        request_introspector_build.request_introspector_build(event, None)
+
+    build_steps = mock_run_build.call_args[0][1]
+    found_step = False
+    for inner_list in build_steps:
+      for step in inner_list:
+        if (isinstance(step, dict) and 'name' in step and
+            'gcr.io/oss-fuzz-base/base-runner' in step['name']):
+          found_step = True
+          self.assertEqual(step['name'],
+                           'gcr.io/oss-fuzz-base/base-runner:ubuntu-24-04')
+          break
+      if found_step:
+        break
+    self.assertTrue(found_step, 'Introspector build step not found.')
+
   @classmethod
   def tearDownClass(cls):
     test_utils.cleanup_emulator(cls.ds_emulator)

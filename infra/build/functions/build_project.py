@@ -46,6 +46,7 @@ GCB_EXPERIMENT_LOGS_BUCKET = 'oss-fuzz-gcb-experiment-logs'
 DEFAULT_ARCHITECTURES = ['x86_64']
 DEFAULT_ENGINES = ['libfuzzer', 'afl', 'honggfuzz', 'centipede']
 DEFAULT_SANITIZERS = ['address', 'undefined']
+DEFAULT_BASE_OS_VERSION = 'ubuntu-24-04'
 
 LATEST_VERSION_FILENAME = 'latest.version'
 LATEST_VERSION_CONTENT_TYPE = 'text/plain'
@@ -181,7 +182,8 @@ class Project:  # pylint: disable=too-many-instance-attributes
     self.labels = project_yaml['labels']
     self.fuzzing_language = project_yaml['language']
     self.run_tests = project_yaml['run_tests']
-    self.base_os_version = project_yaml.get('base_os_version', 'legacy')
+    self.base_os_version = project_yaml.get('base_os_version',
+                                            DEFAULT_BASE_OS_VERSION)
     if 'main_repo' in project_yaml:
       self.main_repo = project_yaml['main_repo']
     else:
@@ -879,7 +881,8 @@ def build_script_main(script_description,
       error = True
       continue
 
-    base_image_tag = project_yaml.get('base_os_version', 'legacy')
+    base_image_tag = project_yaml.get('base_os_version',
+                                      DEFAULT_BASE_OS_VERSION)
     if base_image_tag == 'legacy':
       base_image_tag = None
     config = create_config(args, build_type, base_image_tag=base_image_tag)
