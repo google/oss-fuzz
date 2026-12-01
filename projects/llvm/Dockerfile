@@ -33,4 +33,4 @@ RUN git clone --depth 1 https://github.com/llvm/llvm-project.git
 RUN git clone --depth 1 https://github.com/AdaLogics/ada-fuzzers && \
     $SRC/ada-fuzzers/projects/llvm/copy-over.sh
 
-COPY build.sh *.py $SRC/
+COPY build.sh msan_fuzzer_init_wrap.c *.py $SRC/
