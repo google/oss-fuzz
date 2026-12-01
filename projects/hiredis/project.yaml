@@ -4,3 +4,4 @@ language: c
 auto_ccs:
   - "Adam@adalogics.com"
 main_repo: "https://github.com/redis/hiredis"
+base_os_version: ubuntu-24-04
