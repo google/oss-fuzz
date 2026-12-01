@@ -16,7 +16,7 @@
 
 
 FROM gcr.io/oss-fuzz-base/base-builder:ubuntu-24-04
-RUN apt-get update && apt-get install -y autoconf automake libtool libcmocka-dev
+RUN apt-get update && apt-get install -y autoconf automake libtool libcmocka-dev libpcre2-dev
 
 RUN git clone https://github.com/CESNET/libyang
 RUN git clone --depth 1 https://github.com/PJK/libcbor libcbor
