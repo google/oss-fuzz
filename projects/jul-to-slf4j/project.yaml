@@ -9,3 +9,4 @@ main_repo: "https://github.com/qos-ch/slf4j.git"
 auto_ccs:
   - "patrice.salathe@code-intelligence.com"
   - "yakdan@code-intelligence.com"
+base_os_version: ubuntu-24-04

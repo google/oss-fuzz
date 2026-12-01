@@ -50,12 +50,27 @@ def push_image(tag):
   logging.info('Pushed: %s', tag)
 
 
+def get_lifecycle_test_image_name(test_image_name: str, version: str,
+                                  build_stamp: str) -> str:
+  """Returns the infrastructure lifecycle tag for a pushed test image."""
+  registry_prefix, separator, image_name = test_image_name.rpartition('/')
+  repository_tail = image_name.split(':', 1)[0]
+  repository = f'{registry_prefix}{separator}{repository_tail}'
+  lifecycle_tag = base_images.get_lifecycle_tag(version, build_stamp)
+  return f'{repository}:{lifecycle_tag}'
+
+
 def build_and_push_image(image, test_image_tag, version='legacy'):
   """Builds and pushes |image| to docker registry with "-testing" suffix."""
   main_image_name, test_image_name = get_image_tags(image, test_image_tag,
                                                     version)
-  build_image(image, [main_image_name, test_image_name], main_image_name,
-              version)
+  build_stamp = base_images.get_build_stamp()
+  lifecycle_test_image_name = get_lifecycle_test_image_name(
+      test_image_name, version, build_stamp)
+  build_image(image,
+              [main_image_name, test_image_name, lifecycle_test_image_name],
+              main_image_name, version)
+  push_image(lifecycle_test_image_name)
   push_image(test_image_name)
 
 
@@ -212,8 +227,10 @@ def gcb_build_and_push_images(test_image_tag: str, version_tag: str = None):
   }
 
   steps = []
+  lifecycle_push_steps = []
   added_step_ids = set()
   test_image_names = []
+  build_stamp = base_images.get_build_stamp()
   versions = [version_tag] if version_tag else BASE_IMAGE_VERSIONS
   for version in versions:
     for base_image_def in base_images.BASE_IMAGE_DEFS:
@@ -227,17 +244,20 @@ def gcb_build_and_push_images(test_image_tag: str, version_tag: str = None):
       else:
         dockerfile = os.path.join(base_image.path, f'{version}.Dockerfile')
 
-      # Skip building if the Dockerfile does not exist.
       if not os.path.exists(os.path.join(OSS_FUZZ_ROOT, dockerfile)):
         logging.info('Skipping %s for version %s as it does not exist.',
                      dockerfile, version)
         continue
 
       intermediate_tag = base_images.IMAGE_NAME_PREFIX + base_image.name
-      tags_for_build = sorted(
-          list(set([main_image_name, test_image_name, intermediate_tag])))
+      tags_to_apply = [main_image_name, test_image_name, intermediate_tag]
+      lifecycle_test_image_name = None
+      if test_image_name:
+        lifecycle_test_image_name = get_lifecycle_test_image_name(
+            test_image_name, version, build_stamp)
+        tags_to_apply.append(lifecycle_test_image_name)
+      tags_for_build = sorted(list(set(tags_to_apply)))
 
-      # Get dependency tags for caching.
       dependencies = IMAGE_DEPENDENCIES.get(base_image.name, [])
       if not isinstance(dependencies, list):
         dependencies = [dependencies]
@@ -256,11 +276,9 @@ def gcb_build_and_push_images(test_image_tag: str, version_tag: str = None):
           dockerfile_path=dockerfile,
           additional_cache_from_tags=cache_tags)
 
-      # Add a unique ID to each step for dependency tracking.
       step_id = f'build-{base_image.name}-{version}'
       step['id'] = step_id
 
-      # Add 'waitFor' if the image has dependencies that have been added.
       wait_for_ids = []
       for dependency in dependencies:
         dependency_id = f'build-{dependency}-{version}'
@@ -271,7 +289,14 @@ def gcb_build_and_push_images(test_image_tag: str, version_tag: str = None):
 
       steps.append(step)
       added_step_ids.add(step_id)
+      if lifecycle_test_image_name:
+        lifecycle_push_steps.append(
+            base_images.get_docker_push_step(
+                lifecycle_test_image_name,
+                step_id=f'push-lifecycle-{base_image.name}-{version}',
+                wait_for=[step_id]))
 
+  steps.extend(lifecycle_push_steps)
   build_body = build_lib.get_build_body(steps, base_images.TIMEOUT,
                                         {'images': test_image_names},
                                         GCB_BUILD_TAGS + [test_image_tag])

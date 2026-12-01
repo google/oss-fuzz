@@ -14,7 +14,7 @@
 #
 ################################################################################
 
-FROM gcr.io/oss-fuzz-base/base-builder-jvm
+FROM gcr.io/oss-fuzz-base/base-builder-jvm:ubuntu-24-04
 
 # SafeRE requires JDK 26 to build from source (see .sdkmanrc and README.md)
 # Download and install Eclipse Temurin 26
@@ -31,7 +31,7 @@ RUN apt-get update && apt-get install -y maven zip rsync curl && \
 ENV JAVA_HOME /usr/lib/jvm/java-26-openjdk-amd64
 ENV PATH $JAVA_HOME/bin:$PATH
 
-RUN git clone --depth 1 https://github.com/eaftan/safere.git $SRC/safere
+RUN git clone --depth 1 https://github.com/safere/safere.git $SRC/safere
 
 COPY build.sh $SRC/
 WORKDIR $SRC/safere
