@@ -77,10 +77,13 @@ for f in ${fuzzers}; do
         copy_lib ${f} libnorm
         copy_lib ${f} libcom_err
         copy_lib ${f} libkeyutils
+        copy_lib ${f} libbsd
+        copy_lib ${f} libmd
 
-        # Make libzmq search for dependencies in $ORIGIN so it
-        # has them available at runtime.
+        # Make libzmq and libbsd search for dependencies in $ORIGIN so they
+        # have them available at runtime.
         patchelf --set-rpath '$ORIGIN' ${OUT}/lib/libzmq.so*
+        patchelf --set-rpath '$ORIGIN' ${OUT}/lib/libbsd.so*
 
         # Do the same for libpcap and libibverbs. libpcap depends
         # on the latter and that one depends on libnl-3 and
