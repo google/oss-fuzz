@@ -36,10 +36,9 @@ class BaseImagesTest(unittest.TestCase):
   """Tests base image configuration, lifecycle tags, and manifest push order."""
 
   def test_default_version_is_ubuntu_24_04(self):
-    """Verifies Ubuntu 24.04 is the default and Ubuntu 20.04 stays supported."""
+    """Verifies Ubuntu 24.04 is the default and only supported version."""
     self.assertEqual(base_images.DEFAULT_VERSION, 'ubuntu-24-04')
-    self.assertEqual(base_images.SUPPORTED_VERSIONS,
-                     ('ubuntu-20-04', 'ubuntu-24-04'))
+    self.assertEqual(base_images.SUPPORTED_VERSIONS, ('ubuntu-24-04',))
 
   def test_default_version_tags_include_version_v1_and_latest(self):
     """Default version images receive :ubuntu-24-04, :v1, and :latest tags."""
@@ -185,18 +184,7 @@ class BaseImagesTest(unittest.TestCase):
         call.kwargs['build_version']: call
         for call in mock_run_build.call_args_list
     }
-    self.assertEqual(set(calls_by_version.keys()),
-                     {'ubuntu-20-04', 'ubuntu-24-04'})
-
-    u20_steps, u20_images = calls_by_version['ubuntu-20-04'].args[:2]
-    self.assertIn('gcr.io/oss-fuzz-base/base-image:ubuntu-20-04', u20_images)
-    self.assertIn('gcr.io/oss-fuzz-base/base-builder-go:ubuntu-20-04',
-                  u20_images)
-    self.assertNotIn('gcr.io/oss-fuzz-base/base-image:v1', u20_images)
-    self.assertNotIn('gcr.io/oss-fuzz-base/base-image:latest', u20_images)
-    self.assertEqual(len(u20_images), len(set(u20_images)))
-    self._assert_version_lifecycle_pushes('ubuntu-20-04', ['ubuntu-20-04'],
-                                          u20_steps, u20_images)
+    self.assertEqual(set(calls_by_version.keys()), {'ubuntu-24-04'})
 
     u24_steps, u24_images = calls_by_version['ubuntu-24-04'].args[:2]
     for expected_tag in ('ubuntu-24-04', 'v1', 'latest'):
@@ -219,7 +207,8 @@ class BaseImagesTest(unittest.TestCase):
   def test_no_push_skips_lifecycle_and_manifest_pushes(self, mock_run_build, _):
     """Ensures no_push=True omits docker push and manifest push steps."""
     base_images.base_builder(None, None, no_push=True)
-    self.assertEqual(mock_run_build.call_count, 2)
+    self.assertEqual(mock_run_build.call_count,
+                     len(base_images.SUPPORTED_VERSIONS))
     for call in mock_run_build.call_args_list:
       steps = call.args[0]
       self.assertTrue(call.kwargs['no_push'])

@@ -44,7 +44,7 @@ ARM64_ARCH_SUFFIX = 'arm64v8'
 BUILD_STAMP_FORMAT = '%Y%m%d%H%M%S'
 TIMEOUT = '21600'  # 6 hours
 
-SUPPORTED_VERSIONS = ('ubuntu-20-04', 'ubuntu-24-04')
+SUPPORTED_VERSIONS = ('ubuntu-24-04',)
 
 DEFAULT_VERSION = 'ubuntu-24-04'
 

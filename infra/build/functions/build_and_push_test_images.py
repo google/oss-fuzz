@@ -39,7 +39,7 @@ OSS_FUZZ_ROOT = os.path.dirname(INFRA_DIR)
 GCB_BUILD_TAGS = ['trial-build']
 
 # Add the new Ubuntu versions to the list of versions to build.
-BASE_IMAGE_VERSIONS = ['legacy', 'ubuntu-20-04', 'ubuntu-24-04']
+BASE_IMAGE_VERSIONS = ['ubuntu-24-04']
 
 
 def push_image(tag):
