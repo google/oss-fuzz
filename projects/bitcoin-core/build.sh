@@ -60,62 +60,6 @@ EXTRA_BUILD_OPTIONS=
 if [ "${SANITIZER:-}" = "memory" ]; then
   # _FORTIFY_SOURCE is not compatible with MSAN.
   EXTRA_BUILD_OPTIONS="-DAPPEND_CPPFLAGS='-U_FORTIFY_SOURCE'"
-
-  # Uninstrumented libFuzzer main() passes pointers to its stack-local argc/argv
-  # into MSan-instrumented LLVMFuzzerInitialize(). Under glibc 2.39, that stack
-  # region can reuse bytes poisoned by __sanitizer_dtor_callback_fields during
-  # static C++ initialization, causing a false positive in SetArgs()
-  # (ref https://github.com/bitcoin/bitcoin/pull/33666).
-  # TODO: Move this patch upstream to bitcoin/bitcoin src/test/fuzz/fuzz.cpp.
-  python3 - "./src/test/fuzz/fuzz.cpp" << 'PYEOF'
-import pathlib
-import re
-import sys
-
-path = pathlib.Path(sys.argv[1])
-text = path.read_text(encoding='utf-8')
-if '__msan_unpoison' not in text and 'msan_interface.h' not in text:
-  pattern = re.compile(
-      r'(extern\s+"C"\s+[^{;]*?\bLLVMFuzzerInitialize\s*\(\s*'
-      r'int\s*\*\s*(\w+)\s*,\s*char\s*\*\*\*\s*(\w+)\s*\)\s*\{\s*\n)'
-  )
-  match = pattern.search(text)
-  if not match:
-    raise SystemExit(
-        f'Expected LLVMFuzzerInitialize signature not found in {path}'
-    )
-  header = (
-      '#if defined(__has_feature)\n'
-      '#if __has_feature(memory_sanitizer)\n'
-      '#include <sanitizer/msan_interface.h>\n'
-      '#endif\n'
-      '#endif\n'
-  )
-  argc_var, argv_var = match.group(2), match.group(3)
-  unpoison_block = (
-      '#if defined(__has_feature)\n'
-      '#if __has_feature(memory_sanitizer)\n'
-      f'    if ({argc_var}) {{\n'
-      f'        __msan_unpoison({argc_var}, sizeof(*{argc_var}));\n'
-      '    }\n'
-      f'    if ({argv_var}) {{\n'
-      f'        __msan_unpoison({argv_var}, sizeof(*{argv_var}));\n'
-      '    }\n'
-      f'    if ({argc_var} && {argv_var} && *{argv_var} && *{argc_var} >= 0) {{\n'
-      f'        __msan_unpoison(*{argv_var}, (static_cast<size_t>(*{argc_var}) + 1) * sizeof(char*));\n'
-      f'        for (int i = 0; i < *{argc_var}; ++i) {{\n'
-      f'            if ((*{argv_var})[i]) {{\n'
-      f'                __msan_unpoison_string((*{argv_var})[i]);\n'
-      '            }\n'
-      '        }\n'
-      '    }\n'
-      '#endif\n'
-      '#endif\n'
-  )
-  replacement = header + match.group(1) + unpoison_block
-  text = text[:match.start()] + replacement + text[match.end():]
-  path.write_text(text, encoding='utf-8')
-PYEOF
 fi
 
 cmake -B build_fuzz \
