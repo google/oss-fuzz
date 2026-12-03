@@ -15,7 +15,7 @@
 #
 ################################################################################
 
-set -eu
+set -o errexit -o nounset
 
 # Print date to embed it into build logs
 date
