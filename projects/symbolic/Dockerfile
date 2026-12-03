@@ -15,6 +15,9 @@
 ################################################################################
 
 FROM gcr.io/oss-fuzz-base/base-builder-rust:ubuntu-24-04
+# symbolic needs Rust 1.93 or later. The nightly of the base image is older.
+ENV RUSTUP_TOOLCHAIN=nightly-2026-07-09
+RUN rustup toolchain install $RUSTUP_TOOLCHAIN --profile minimal --component rust-src
 RUN git clone --depth 1 https://github.com/getsentry/symbolic symbolic
 WORKDIR $SRC/symbolic
 COPY build.sh $SRC/
