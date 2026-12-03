@@ -132,6 +132,25 @@ function restore_test_files(){
 	done
 }
 
+# add_seed_corpus zips the go test corpus entries of a directory into the seed
+# corpus of a fuzzer.
+#
+# addStdLibCorpusToFuzzer writes the zip under TMPDIR and renames it into OUT.
+# A rename fails across filesystems, so TMPDIR points into OUT while it runs.
+#
+# Args:
+# 	corpus_dir
+# 	name: the fuzzer name.
+function add_seed_corpus(){
+	local corpus_dir="$1"
+	local name="$2"
+
+	local tmp_dir
+	tmp_dir="$(mktemp -d "${OUT}/.seed-corpus.XXXXXX")"
+	TMPDIR="${tmp_dir}" addStdLibCorpusToFuzzer -dir "${corpus_dir}" -fuzzer_name "${name}"
+	rm -rf "${tmp_dir}"
+}
+
 # build_package_fuzzers builds the fuzz tests of one package.
 #
 # Args:
@@ -176,7 +195,7 @@ function build_package_fuzzers(){
 		# Seed corpus entries checked in under testdata/fuzz, as go test
 		# -fuzz writes them, become the seed corpus of the fuzzer.
 		if [ -d "${dir}/testdata/fuzz/${target}" ]; then
-			addStdLibCorpusToFuzzer -dir "${dir}/testdata/fuzz/${target}" -fuzzer_name "${name}"
+			add_seed_corpus "${dir}/testdata/fuzz/${target}" "${name}"
 		fi
 	done
 }
