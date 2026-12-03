@@ -18,8 +18,10 @@ FROM python:3.12-slim-trixie
 # Allow statements and log messages to immediately appear in the Knative logs
 ENV PYTHONUNBUFFERED True
 
-# The slim image has no git, and the clones below need it.
+# The slim image has no git, and the clones below need it. Upgrade too, so
+# Debian security fixes land without waiting for a new python image.
 RUN apt-get update && \
+    apt-get upgrade -y && \
     apt-get install -y --no-install-recommends git && \
     rm -rf /var/lib/apt/lists/*
 
