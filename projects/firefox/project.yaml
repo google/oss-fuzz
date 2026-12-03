@@ -27,3 +27,4 @@ coverage_extra_args: >
  -object firefox/libssl3.so
  -object firefox/libmozgtk.so
  -object firefox/libxul.so
+base_os_version: ubuntu-24-04

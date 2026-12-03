@@ -14,7 +14,7 @@
 #
 ################################################################################
 
-FROM gcr.io/oss-fuzz-base/base-builder
+FROM gcr.io/oss-fuzz-base/base-builder:ubuntu-24-04
 
 # Install ninja-build from apt, and the latest meson from pip3
 RUN apt-get update && apt-get install -y ninja-build && pip3 install meson

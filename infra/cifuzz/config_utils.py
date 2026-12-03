@@ -221,7 +221,7 @@ class BaseConfig:
 
     try:
       if not os.path.exists(project_yaml_path):
-        return 'legacy'
+        return constants.DEFAULT_BASE_OS_VERSION
 
       with open(project_yaml_path) as file_handle:
         content = file_handle.read()
@@ -230,12 +230,11 @@ class BaseConfig:
           if match:
             return match.group(1).strip('\'"')
     except Exception:  # pylint: disable=broad-except
-      logging.warning(
-          'Failed to read project.yaml at %s. Falling back to legacy.',
-          project_yaml_path)
-      return 'legacy'
+      logging.warning('Failed to read project.yaml at %s. Falling back to %s.',
+                      project_yaml_path, constants.DEFAULT_BASE_OS_VERSION)
+      return constants.DEFAULT_BASE_OS_VERSION
 
-    return 'legacy'
+    return constants.DEFAULT_BASE_OS_VERSION
 
 
 def pivot_to_ubuntu_24_04(image_suffix, script_path, check_result=True):

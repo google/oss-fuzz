@@ -29,8 +29,8 @@ BASE_PROJECT = 'oss-fuzz-base'
 def get_build_steps(project_name):
   """Retrieve build steps."""
   project_yaml, dockerfile_lines = request_build.get_project_data(project_name)
-  build_config = build_project.Config(
-      base_image_tag=project_yaml.get('base_os_version', None))
+  build_config = build_project.Config(base_image_tag=project_yaml.get(
+      'base_os_version', build_project.DEFAULT_BASE_OS_VERSION))
 
   return build_and_run_coverage.get_build_steps(project_name, project_yaml,
                                                 dockerfile_lines, build_config)
