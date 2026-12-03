@@ -50,11 +50,6 @@ class TestRequestBuilds(unittest.TestCase):
     self.mock_get_signed_url = mock.patch(
         'build_lib.get_signed_url',
         return_value='https://example.com/signed-url').start()
-    self.mock_get_signed_policy = mock.patch(
-        'build_lib.get_signed_policy_document_upload_prefix',
-        return_value=mock.MagicMock()).start()
-    self.mock_curl_args = mock.patch(
-        'build_lib.signed_policy_document_curl_args', return_value=[]).start()
 
   def tearDown(self):
     mock.patch.stopall()
@@ -119,7 +114,7 @@ COPY build.sh $SRC/
 
     self.assertTrue(mock_run_build.called)
 
-    self.assertEqual(2, mock_run_build.call_count)
+    self.assertEqual(1, mock_run_build.call_count)
     build_steps = mock_run_build.call_args_list[0][0][1]
 
     found_build_check_step = False
@@ -130,6 +125,42 @@ COPY build.sh $SRC/
         found_build_check_step = True
         expected_image = f'gcr.io/oss-fuzz-base/base-runner:{base_os_version}'
         self.assertIn(expected_image, inner_step['args'])
+        break
+    self.assertTrue(found_build_check_step, 'Build check step not found.')
+
+  @mock.patch('build_project.run_build', return_value={'id': 'mock-build-id'})
+  def test_get_build_steps_defaults_to_ubuntu_24_04(self, mock_run_build):
+    """Test that get_build_steps defaults to ubuntu-24-04 when omitted."""
+    project_name = 'example-default'
+    project_yaml_contents = ('homepage: https://my-api.example.com\n'
+                             'main_repo: https://github.com/example/my-api\n'
+                             'language: c++\n'
+                             'vendor_ccs: []\n'
+                             'fuzzing_engines:\n'
+                             '  - libfuzzer\n'
+                             'sanitizers:\n'
+                             '  - address\n')
+    dockerfile_contents = (
+        'FROM gcr.io/oss-fuzz-base/base-builder:ubuntu-24-04\n'
+        'WORKDIR my-git-repo\n'
+        'COPY build.sh $SRC/\n')
+    with ndb.Client().context():
+      datastore_entities.Project(name=project_name,
+                                 project_yaml_contents=project_yaml_contents,
+                                 dockerfile_contents=dockerfile_contents).put()
+
+    event = {'data': base64.b64encode(project_name.encode('utf-8'))}
+    with mock.patch('google.auth.default', return_value=(None, 'oss-fuzz')):
+      request_build.request_build(event, None)
+
+    build_steps = mock_run_build.call_args_list[0][0][1]
+    found_build_check_step = False
+    for inner_step in build_steps[0]:
+      if (isinstance(inner_step, dict) and inner_step.get('id') and
+          'build-check' in inner_step['id']):
+        found_build_check_step = True
+        self.assertIn('gcr.io/oss-fuzz-base/base-runner:ubuntu-24-04',
+                      inner_step['args'])
         break
     self.assertTrue(found_build_check_step, 'Build check step not found.')
 

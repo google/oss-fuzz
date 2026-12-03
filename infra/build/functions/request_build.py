@@ -71,25 +71,14 @@ def get_build_steps(project_name, timestamp=None):
   project_yaml, dockerfile_lines = get_project_data(project_name)
   build_config = build_project.Config(
       build_type=build_project.FUZZING_BUILD_TYPE,
-      base_image_tag=project_yaml.get('base_os_version', None))
+      base_image_tag=project_yaml.get('base_os_version',
+                                      build_project.DEFAULT_BASE_OS_VERSION))
 
   return build_project.get_build_steps(project_name,
                                        project_yaml,
                                        dockerfile_lines,
                                        build_config,
                                        timestamp=timestamp)
-
-
-def get_indexer_build_steps(project_name, timestamp=None):
-  """Retrieve build steps."""
-  project_yaml, dockerfile_lines = get_project_data(project_name)
-  build_config = build_project.Config(
-      build_type=build_project.INDEXER_BUILD_TYPE)
-  return build_project.get_indexer_build_steps(project_name,
-                                               project_yaml,
-                                               dockerfile_lines,
-                                               build_config,
-                                               timestamp=timestamp)
 
 
 def run_build(oss_fuzz_project,
@@ -127,16 +116,4 @@ def request_build(event, context):
         credentials,
         build_project.FUZZING_BUILD_TYPE,
         cloud_project=cloud_project,
-    )
-
-    indexer_build_steps = get_indexer_build_steps(project_name, timestamp)
-    if not indexer_build_steps:
-      return
-    run_build(
-        project_name,
-        indexer_build_steps,
-        credentials,
-        build_project.INDEXER_BUILD_TYPE,
-        cloud_project=cloud_project,
-        update_history=False,
     )

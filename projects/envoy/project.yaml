@@ -26,3 +26,4 @@ labels:
   "*":
     - ossfuzz-bugz-1149782
 
+base_os_version: ubuntu-24-04

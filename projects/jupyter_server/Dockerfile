@@ -14,13 +14,13 @@
 #
 ################################################################################
 
-FROM gcr.io/oss-fuzz-base/base-builder-python
-RUN apt install -y nodejs
+FROM gcr.io/oss-fuzz-base/base-builder-python:ubuntu-24-04
+RUN apt-get update && apt install -y nodejs
 RUN pip3 install --upgrade pip
 RUN curl -sL https://deb.nodesource.com/setup_10.x -o nodesource_setup.sh
 RUN git clone https://github.com/jupyter/jupyter_events $SRC/jupyter_events
 RUN bash nodesource_setup.sh
-RUN apt install -y nodejs
+RUN apt-get update && apt install -y nodejs
 RUN git clone https://github.com/jupyter-server/jupyter_server/
 COPY build.sh *.py $SRC/
 WORKDIR jupyter_server

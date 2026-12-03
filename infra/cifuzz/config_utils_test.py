@@ -125,11 +125,20 @@ class BaseConfigTest(unittest.TestCase):
         self.assertEqual(config.base_os_version, 'ubuntu-24-04')
 
   def test_base_os_version_default(self):
-    """Tests that base_os_version defaults to legacy if not present."""
+    """Tests that base_os_version defaults to ubuntu-24-04 if not present."""
     os.environ['PROJECT_SRC_PATH'] = '/src'
     with mock.patch('os.path.exists', return_value=False):
       config = self._create_config()
-      self.assertEqual(config.base_os_version, 'legacy')
+      self.assertEqual(config.base_os_version, 'ubuntu-24-04')
+
+  def test_base_os_version_explicit_legacy(self):
+    """Tests that an explicit legacy base_os_version is still respected."""
+    os.environ['PROJECT_SRC_PATH'] = '/src'
+    with mock.patch('os.path.exists', return_value=True):
+      with mock.patch('builtins.open',
+                      mock.mock_open(read_data='base_os_version: legacy')):
+        config = self._create_config()
+        self.assertEqual(config.base_os_version, 'legacy')
 
 
 class BuildFuzzersConfigTest(unittest.TestCase):
