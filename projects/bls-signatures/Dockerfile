@@ -15,12 +15,13 @@
 ################################################################################
 
 FROM gcr.io/oss-fuzz-base/base-builder-rust
-RUN apt-get update && apt-get install -y make autoconf automake libtool wget python lzip libgmp-dev
+RUN apt-get update && apt-get install -y make autoconf automake libtool wget python-is-python3 lzip libgmp-dev
 RUN git clone --depth 1 https://github.com/MozillaSecurity/cryptofuzz
 RUN git clone --depth 1 https://github.com/supranational/blst
-RUN git clone --depth 1 https://github.com/herumi/mcl.git
-RUN git clone --depth 1 https://github.com/randombit/botan.git
-RUN git clone --depth 1 https://github.com/mratsim/constantine
+RUN git clone --depth 1 --branch v2.14 https://github.com/herumi/mcl.git
+RUN git clone --depth 1 --branch 3.10.0 https://github.com/randombit/botan.git
+RUN git clone https://github.com/mratsim/constantine \
+ && git -C constantine checkout --quiet 677b825dde3c6eeb20bf9a6fead3c70ce668e451
 RUN wget -q https://archives.boost.io/release/1.84.0/source/boost_1_84_0.tar.bz2
 RUN wget -q https://ftp.gnu.org/gnu/gmp/gmp-6.2.1.tar.lz
 RUN wget -q https://nim-lang.org/download/nim-2.0.8-linux_x64.tar.xz
