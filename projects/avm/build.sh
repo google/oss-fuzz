@@ -19,7 +19,18 @@ build_dir="$WORK/build"
 rm -rf "$build_dir"
 mkdir -p "$build_dir"
 
-extra_flags="-DDO_RANGE_CHECK_CLAMP=1 -DAVM_MAX_ALLOCABLE_MEMORY=1073741824"
+extra_flags="-DDO_RANGE_CHECK_CLAMP=1"
+extra_cmake_flags=()
+if [[ "${CFLAGS:-}" == *sanitize=memory* ]]; then
+  # MemorySanitizer requires all code writing to memory to be instrumented.
+  # Disable hand-written assembly (e.g., yasm) for MSan builds, matching
+  # projects/libaom/build.sh and AVM's GitHub CI MSan workflow.
+  extra_cmake_flags+=("-DAVM_TARGET_CPU=generic")
+  # Use a smaller per-allocation cap under MSan (shadow memory overhead).
+  extra_flags+=" -DAVM_MAX_ALLOCABLE_MEMORY=536870912"
+else
+  extra_flags+=" -DAVM_MAX_ALLOCABLE_MEMORY=1073741824"
+fi
 
 cmake -S "$SRC/avm" -B "$build_dir" \
   -DCMAKE_BUILD_TYPE=RelWithDebInfo \
@@ -34,7 +45,8 @@ cmake -S "$SRC/avm" -B "$build_dir" \
   -DENABLE_DOCS=0 \
   -DENABLE_EXAMPLES=0 \
   -DENABLE_TESTS=0 \
-  -DENABLE_TOOLS=0
+  -DENABLE_TOOLS=0 \
+  "${extra_cmake_flags[@]}"
 
 cmake --build "$build_dir" --parallel "$(nproc)"
 
