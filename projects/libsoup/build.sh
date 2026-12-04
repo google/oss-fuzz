@@ -38,7 +38,7 @@ else
     LIBSOUP_CFLAGS=$(pkg-config --cflags libsoup-3.0)
     LIBSOUP_LIBS=$(pkg-config --static --libs libsoup-3.0)
 
-    for target in fuzz_decode_data_uri fuzz_cookie_parse fuzz_content_sniffer fuzz_date_time fuzz_header_parsing fuzz_headers_parse_request fuzz_headers_parse_response; do
+    for target in fuzz_decode_data_uri fuzz_cookie_parse fuzz_content_sniffer fuzz_date_time fuzz_header_parsing fuzz_headers_parse_request fuzz_headers_parse_response fuzz_websocket fuzz_auth_challenge fuzz_content_decoder; do
         $CC $CFLAGS -DFUZZING_BUILD_MODE_UNSAFE_FOR_PRODUCTION \
             $LIBSOUP_CFLAGS \
             -c "$SRC/libsoup/fuzzing/${target}.c" -o "$WORK/${target}.o"
@@ -50,3 +50,12 @@ else
 fi
 
 find "$SRC/libsoup/fuzzing" -name '*.dict' -exec cp {} "$OUT" \;
+
+rm -f "$OUT/fuzz_websocket_seed_corpus.zip" \
+      "$OUT/fuzz_auth_challenge_seed_corpus.zip" \
+      "$OUT/fuzz_content_decoder_seed_corpus.zip"
+for corpus in fuzz_websocket fuzz_auth_challenge fuzz_content_decoder; do
+    if [ -d "$SRC/libsoup/fuzzing/corpus/$corpus" ]; then
+        zip -rq "$OUT/${corpus}_seed_corpus.zip" "$SRC/libsoup/fuzzing/corpus/$corpus"
+    fi
+done
