@@ -1,0 +1,12 @@
+homepage: "https://github.com/rustfs/rustfs"
+main_repo: "https://github.com/rustfs/rustfs.git"
+language: rust
+primary_contact: "overtrue.us@gmail.com"
+auto_ccs:
+  - "kaiwenli1@gmail.com"
+  - "majinghe008@gmail.com"
+fuzzing_engines:
+  - libfuzzer
+sanitizers:
+  - address
+base_os_version: ubuntu-24-04
