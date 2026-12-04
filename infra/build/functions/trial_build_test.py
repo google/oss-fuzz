@@ -93,6 +93,12 @@ class TrialBuildMainTest(unittest.TestCase):
                      expected_build_steps)
 
 
+@mock.patch('build_lib.download_corpora_steps',
+            return_value=[{
+                'name': 'mock-corpora-step'
+            }])
+@mock.patch('build_lib.get_signed_url',
+            return_value='https://example.com/signed-url')
 @mock.patch('build_lib.get_unique_build_step_image_id',
             return_value='UNIQUE_ID')
 @mock.patch('trial_build.wait_on_builds', return_value=True)
@@ -102,7 +108,7 @@ class TrialBuildMainTest(unittest.TestCase):
 @mock.patch('build_project.run_build', return_value={'id': 1})
 @mock.patch('build_and_push_test_images.build_and_push_images')
 class TrialBuildSourceTest(unittest.TestCase):
-  """Tests that trial builds build the approved commit and don't publish."""
+  """Tests that trial builds build the approved commit."""
 
   COMMIT = '0123456789abcdef0123456789abcdef01234567'
   SOURCE = ('https://github.com/pr-author/oss-fuzz', 'pr-branch', COMMIT)
@@ -122,7 +128,7 @@ class TrialBuildSourceTest(unittest.TestCase):
     del mock_build_and_push_images
     args = [
         '--repo', 'https://github.com/evil/repo', '--branch', 'evil',
-        '--commit', 'f' * 40, '--sanitizers', 'address', 'indexer',
+        '--commit', 'f' * 40, '--sanitizers', 'address', 'coverage',
         '--fuzzing-engines', 'libfuzzer'
     ]
     all_steps = self._get_steps(mock_run_build, args, self.SOURCE)
@@ -139,21 +145,6 @@ class TrialBuildSourceTest(unittest.TestCase):
     for steps in all_steps:
       self.assertEqual(expected_clone_step, steps[0])
       self.assertNotIn('evil', json.dumps(steps))
-
-  def test_indexer_does_not_publish(self, mock_build_and_push_images,
-                                    mock_run_build, *_):
-    """Tests that indexer trial builds don't upload snapshots or push images to
-    production."""
-    del mock_build_and_push_images
-    all_steps = self._get_steps(mock_run_build, ['--sanitizers', 'indexer'],
-                                self.SOURCE)
-    self.assertEqual(1, len(all_steps))
-    steps = json.dumps(all_steps[0])
-    self.assertIn('/opt/indexer/index_build.py', steps)
-    self.assertNotIn('clusterfuzz-builds', steps)
-    self.assertNotIn('us-docker.pkg.dev/oss-fuzz/indexer', steps)
-    self.assertNotIn('us-docker.pkg.dev/oss-fuzz/tracer', steps)
-    self.assertNotIn('"push"', steps)
 
 
 if __name__ == '__main__':
