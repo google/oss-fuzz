@@ -24,7 +24,9 @@ RUN cd /opt/oracle && \
     ldconfig
 
 ENV LD_LIBRARY_PATH=/opt/oracle/instantclient_21_6
-RUN apt-get update && apt-get install libaio1 libaio-dev
+# Ubuntu 24.04 renamed libaio1 to libaio1t64; Instant Client still loads libaio.so.1
+RUN apt-get update && apt-get install -y libaio1t64 libaio-dev && \
+    ln -sf /usr/lib/x86_64-linux-gnu/libaio.so.1t64 /usr/lib/x86_64-linux-gnu/libaio.so.1
 RUN pip3 install --upgrade pip && pip install requests
 
 RUN git clone https://github.com/oracle/python-cx_Oracle oracle-py-cx && \
