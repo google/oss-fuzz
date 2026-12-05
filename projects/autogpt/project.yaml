@@ -1,0 +1,11 @@
+base_os_version: ubuntu-24-04
+homepage: https://agpt.co
+language: python
+main_repo: https://github.com/Significant-Gravitas/AutoGPT
+primary_contact: nicholas.tindle@agpt.co
+auto_ccs:
+  - security@agpt.co
+  - reinier.vanderleer@agpt.co
+  - bently.lee@agpt.co
+fuzzing_engines: [libfuzzer]
+sanitizers: [address, undefined]
