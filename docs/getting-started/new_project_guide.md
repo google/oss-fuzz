@@ -563,6 +563,8 @@ Adding it is super easy, just follow this template:
 [![Fuzzing Status](https://oss-fuzz-build-logs.storage.googleapis.com/badges/<project>.svg)](https://bugs.chromium.org/p/oss-fuzz/issues/list?sort=-opened&can=1&q=proj:<project>)
 ```
 
+ **Note:** Because GitHub serves badge images through a static image proxy, the badge's click target is fixed in your `README.md` and cannot dynamically change based on build or coverage failures. To view build and coverage failure details, visit the [OSS-Fuzz build logs](https://oss-fuzz-build-logs.storage.googleapis.com/index.html#<project>) for your project. You can also add a separate link or badge next to your fuzzing status badge to make these logs easily accessible.
+
 ## Monitoring performance via Fuzz Introspector
 
 As soon as your project is run with ClusterFuzz (< 1 day), you can view the Fuzz
