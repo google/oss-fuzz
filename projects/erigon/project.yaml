@@ -1,8 +1,9 @@
 base_os_version: ubuntu-24-04
 homepage: "https://erigon.tech/"
 language: go
-primary_contact: "oleksandr.lystopad@erigon.tech"
+primary_contact: "security-notifications@erigon.tech"
 auto_ccs:
+  - "oleksandr.lystopad@erigon.tech"
   - "andrew.ashikhmin@erigon.tech"
   - "alex.sharov@erigon.tech"
 main_repo: "https://github.com/erigontech/erigon"
