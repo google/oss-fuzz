@@ -19,7 +19,6 @@ const prettier = require("prettier");
 
 const JS_PARSERS = [
   "babel",
-  "babel-flow",
   "acorn",
   "espree",
   "meriyah",
