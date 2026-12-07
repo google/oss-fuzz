@@ -16,5 +16,5 @@
 
 FROM gcr.io/oss-fuzz-base/base-builder-javascript:ubuntu-24-04
 RUN git clone --depth 1 https://github.com/ayaka-notes/ayakaleaf-pro.git ayakaleaf-pro
-COPY build.sh *.fuzz.js $SRC/
+COPY build.sh $SRC/
 WORKDIR $SRC/ayakaleaf-pro

@@ -30,7 +30,7 @@ DEPS=$(node -p "
 # Jazzer.js 2.1.0: the 4.x prebuilds need a newer glibc than base-runner has.
 npm install --no-audit --no-fund $DEPS esbuild@0.27.7 @jazzer.js/core@2.1.0
 
-for target in $SRC/*.fuzz.js; do
+for target in $SRC/ayakaleaf-pro/fuzz/*.fuzz.js; do
   NODE_PATH=$FUZZ_DIR/node_modules npx esbuild $target \
     --bundle --platform=node --format=cjs \
     --external:@jazzer.js/core --external:utf-8-validate \
@@ -40,6 +40,6 @@ for target in $SRC/*.fuzz.js; do
     --outfile=$FUZZ_DIR/$(basename $target)
 done
 
-for target in $SRC/*.fuzz.js; do
+for target in $SRC/ayakaleaf-pro/fuzz/*.fuzz.js; do
   compile_javascript_fuzzer ayakaleaf-fuzz $(basename $target) --sync
 done
