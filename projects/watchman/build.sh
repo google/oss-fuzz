@@ -17,84 +17,13 @@
 
 cd "$SRC/watchman"
 
-FUZZ_BUILD_DIR="$WORK/watchman-fuzz-build"
-mkdir -p \
-  "$FUZZ_BUILD_DIR/folly/portability" \
-  "$FUZZ_BUILD_DIR/watchman"
-
-cat > "$FUZZ_BUILD_DIR/watchman/config.h" <<'EOF'
-#pragma once
-
-#define PACKAGE_VERSION "oss-fuzz"
-EOF
-
-cat > "$FUZZ_BUILD_DIR/watchman/Logging.h" <<'EOF'
-#pragma once
-
-#include <cstdlib>
-#include <fmt/core.h>
-
-namespace watchman {
-enum LogLevel { ABORT = -2, FATAL = -1, OFF = 0, ERR = 1, DBG = 2 };
-
-template <typename... Args>
-void log(LogLevel, Args&&...) {}
-
-template <typename... Args>
-void logf(LogLevel level, fmt::string_view, Args&&...) {
-  if (level <= FATAL) {
-    std::abort();
-  }
-}
-
-template <typename... Args>
-void logf_stderr(fmt::string_view, Args&&...) {}
-} // namespace watchman
-
-#define w_check(e, ...) \
-  do {                  \
-    if (!(e)) {         \
-      std::abort();     \
-    }                   \
-  } while (0)
-
-#define w_assert(e, ...) ((void)0)
-EOF
-
-cat > "$FUZZ_BUILD_DIR/folly/FBString.h" <<'EOF'
-#pragma once
-
-#include <string>
-
-namespace folly {
-class fbstring : public std::string {
- public:
-  using std::string::string;
-};
-} // namespace folly
-EOF
-
-cat > "$FUZZ_BUILD_DIR/folly/String.h" <<'EOF'
-#pragma once
-EOF
-
-cat > "$FUZZ_BUILD_DIR/folly/portability/SysTypes.h" <<'EOF'
-#pragma once
-
-#include <sys/types.h>
-EOF
-
-cat > "$FUZZ_BUILD_DIR/folly/portability/Unistd.h" <<'EOF'
-#pragma once
-
-#include <unistd.h>
-EOF
-
+# $SRC/shims comes first so watchman/Logging.h resolves to the shim; see
+# $SRC/shims/README.md for why the shims exist.
 COMMON_CXXFLAGS=(
   -std=c++20
   -DNDEBUG
   -DFMT_HEADER_ONLY
-  -I"$FUZZ_BUILD_DIR"
+  -I"$SRC/shims"
   -I"$SRC/watchman"
 )
 
@@ -121,6 +50,8 @@ JANSSON_SOURCES=(
   -o "$OUT/json_decode" \
   $LIB_FUZZING_ENGINE
 
+# pybser_decode embeds CPython, so it needs the interpreter's include and link
+# flags and a copy of libpython next to the binary.
 PYTHON_CFLAGS=$(python3-config --includes)
 if python3-config --embed --ldflags >/dev/null 2>&1; then
   PYTHON_LDFLAGS=$(python3-config --embed --ldflags)
@@ -130,14 +61,16 @@ fi
 
 "$CC" $CFLAGS $PYTHON_CFLAGS \
   -c watchman/python/pywatchman/bser.c \
-  -o "$FUZZ_BUILD_DIR/pybser.o"
+  -o "$WORK/pybser.o"
 
 "$CXX" $CXXFLAGS "${COMMON_CXXFLAGS[@]}" $PYTHON_CFLAGS \
   watchman/fuzz/PyBserDecode.cpp \
-  "$FUZZ_BUILD_DIR/pybser.o" \
+  "$WORK/pybser.o" \
   -o "$OUT/pybser_decode" \
   $LIB_FUZZING_ENGINE $PYTHON_LDFLAGS
 
+# Py_InitializeEx leaves interpreter state allocated for the process lifetime,
+# which LeakSanitizer reports on every run.
 cat > "$OUT/pybser_decode.options" <<'EOF'
 [asan]
 detect_leaks=0

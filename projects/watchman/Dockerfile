@@ -21,4 +21,5 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libfmt-dev \
     patchelf \
   && rm -rf /var/lib/apt/lists/*
+COPY shims $SRC/shims
 COPY build.sh $SRC/
