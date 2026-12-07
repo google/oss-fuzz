@@ -38,6 +38,11 @@ module.exports.fuzz = function (data) {
 		},
 	};
 
+	// Consumed before the source text because consumeRemainingAsString()
+	// drains the provider - anything read after it is always 0. Mapped into
+	// the text length once the source has been parsed.
+	const offsetSeed = provider.consumeIntegralInRange(0, 2 ** 31 - 1);
+
 	const code = provider.consumeRemainingAsString();
 
 	try {
@@ -76,8 +81,7 @@ module.exports.fuzz = function (data) {
 		sourceCode.getLines();
 		const totalLength = sourceCode.getText().length;
 		if (totalLength > 0) {
-			const offset = provider.consumeIntegralInRange(0, totalLength - 1);
-			sourceCode.getLocFromIndex(offset);
+			sourceCode.getLocFromIndex(offsetSeed % totalLength);
 		}
 
 		// Scope and ancestor APIs (driven through the AST root).
