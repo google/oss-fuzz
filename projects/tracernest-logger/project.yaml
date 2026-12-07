@@ -1,0 +1,11 @@
+homepage: "https://tracernest.info/"
+main_repo: "https://github.com/ankit-kumar-khandelwal/tracernest-logger.git"
+primary_contact: "security@tracernest.online"
+auto_ccs:
+  - "ankit@tracernest.online"
+language: javascript
+fuzzing_engines:
+  - libfuzzer
+sanitizers:
+  - none
+help_url: "https://github.com/ankit-kumar-khandelwal/tracernest-logger/blob/main/SECURITY.md"
