@@ -75,7 +75,7 @@ LOG_SRCS="subprojects/phosphor-logging/lib/lg2_logger.cpp subprojects/phosphor-l
 ALL_LIBS=$(find build -type f -name "*.a" | tr '\n' ' ')
 
 # Dynamically gather include paths from subprojects and build directory
-INC_PATHS=$(find subprojects build -type d \( -name "include" -o -name "single_include" \) -exec echo -I/src/ipmi-fru-parser/{} \;)
+INC_PATHS=$(find subprojects build -type d \( -name "include" -o -name "single_include" -o -path "*/include/gen" \) -exec echo -I/src/ipmi-fru-parser/{} \;)
 
 # Compile fuzz harness
 $CXX $CXXFLAGS -std=c++23 \

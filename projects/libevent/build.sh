@@ -23,6 +23,7 @@ cmake -DEVENT__DISABLE_MBEDTLS=ON \
       -DEVENT__LIBRARY_TYPE=STATIC \
       -DEVENT__DISABLE_TESTS=ON \
       -DEVENT__DISABLE_SAMPLES=ON \
+      -DEVENT__HAVE_EPOLL_PWAIT2=0 \
       ../
 make -j$(nproc)
 make install
@@ -64,5 +65,6 @@ cmake -DEVENT__DISABLE_TESTS=OFF \
       -DEVENT__DISABLE_OPENSSL=ON \
       -DEVENT__LIBRARY_TYPE=STATIC \
       -DEVENT__DISABLE_SAMPLES=ON \
+      -DEVENT__HAVE_EPOLL_PWAIT2=0 \
       ..
 make -j$(nproc)

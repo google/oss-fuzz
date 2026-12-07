@@ -14,7 +14,7 @@
 #
 ################################################################################
 
-FROM gcr.io/oss-fuzz-base/base-builder-rust
+FROM gcr.io/oss-fuzz-base/base-builder-rust:ubuntu-24-04
 ENV GOPATH /root/go
 ENV PATH $PATH:/root/.go/bin:$GOPATH/bin
 RUN install_go.sh
@@ -23,7 +23,7 @@ RUN rustup target add i686-unknown-linux-gnu
 #use different package sources for recent npm
 RUN curl -sL https://deb.nodesource.com/setup_10.x -o nodesource_setup.sh
 RUN bash nodesource_setup.sh
-RUN apt install -y nodejs
+RUN apt-get update && apt install -y nodejs
 RUN npm install -g browserify
 RUN npm install elliptic
 # mbedtls needs jsonschema which needs rpds-py which needs pip>=20
