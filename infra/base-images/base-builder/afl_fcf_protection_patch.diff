@@ -1,0 +1,11 @@
+Backport AFL++ #2896 (https://github.com/AFLplusplus/AFLplusplus/pull/2896).
+
+--- a/src/afl-cc.c
++++ b/src/afl-cc.c
+@@ -2800,5 +2800,5 @@
+   } else if (!strncmp(cur_argv, "-fcf-protection", strlen("-fcf-protection"))) {
+
+-    SCAN_KEEP(aflcc->have_cfisan, 1);
++    SCAN_KEEP(aflcc->have_fcf, 1);
+
+   } else if (!strncmp(cur_argv, "-O", 2)) {

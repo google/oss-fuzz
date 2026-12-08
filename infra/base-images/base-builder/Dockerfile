@@ -122,12 +122,12 @@ ENV FUZZER_LDFLAGS ""
 
 WORKDIR $SRC
 
-COPY afl_llvm22_patch.diff $SRC/
+COPY afl_llvm22_patch.diff afl_fcf_protection_patch.diff $SRC/
 RUN git clone https://github.com/AFLplusplus/AFLplusplus.git aflplusplus && \
     cd aflplusplus && \
     git checkout eadc8a2a7e0fa0338802ee6254bf296489ce4fd7 && \
     wget --no-check-certificate -O oss.sh https://raw.githubusercontent.com/vanhauser-thc/binary_blobs/master/oss.sh && \
-    git apply $SRC/afl_llvm22_patch.diff && \
+    git apply $SRC/afl_llvm22_patch.diff $SRC/afl_fcf_protection_patch.diff && \
     rm -rf .git && \
     chmod 755 oss.sh
 
