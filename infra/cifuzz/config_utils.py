@@ -282,9 +282,9 @@ def _build_ubuntu_24_04_pivot_command(image_suffix, script_path, working_dir):
       '-e',
       f'{CIFUZZ_PIVOTED_ENV_VAR}=1',
   ]
-  for key, value in os.environ.items():
+  for key in os.environ:
     if key not in EXCLUDED_PIVOT_ENV_VARS:
-      command.extend(['-e', f'{key}={value}'])
+      command.extend(['-e', key])
 
   command.extend([
       '--entrypoint',

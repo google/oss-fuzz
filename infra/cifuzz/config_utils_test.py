@@ -259,6 +259,7 @@ class PivotToUbuntu2404Test(unittest.TestCase):
     """Tests that pivoting preserves cwd and sanitizes forwarded env vars."""
     os.environ['HOSTNAME'] = 'container-123'
     os.environ['GITHUB_WORKSPACE'] = '/github/workspace'
+    os.environ['GITHUB_TOKEN'] = 'secret-token-value'
     os.environ['PWD'] = '/stale/dir'
     os.environ['CIFUZZ_PIVOTED'] = ''
     expected_image = (
@@ -296,8 +297,13 @@ class PivotToUbuntu2404Test(unittest.TestCase):
         self.RUN_SCRIPT,
     ])
     self.assertLess(command.index('--workdir'), command.index(expected_image))
-    self.assertIn('GITHUB_WORKSPACE=/github/workspace', command)
+    self.assertEqual(command[command.index('GITHUB_WORKSPACE') - 1], '-e')
+    self.assertEqual(command[command.index('GITHUB_TOKEN') - 1], '-e')
+    self.assertFalse(any('secret-token-value' in arg for arg in command))
+    self.assertNotIn('GITHUB_WORKSPACE=/github/workspace', command)
+    self.assertNotIn('PWD', command)
     self.assertNotIn('PWD=/stale/dir', command)
+    self.assertNotIn('CIFUZZ_PIVOTED', command)
     self.assertNotIn('CIFUZZ_PIVOTED=', command)
     self.assertEqual(command.count('CIFUZZ_PIVOTED=1'), 1)
 
@@ -327,7 +333,7 @@ class PivotToUbuntu2404Test(unittest.TestCase):
         '-e',
         'CIFUZZ_PIVOTED=1',
         '-e',
-        'HOSTNAME=container-456',
+        'HOSTNAME',
         '--entrypoint',
         'python3',
         expected_image,
