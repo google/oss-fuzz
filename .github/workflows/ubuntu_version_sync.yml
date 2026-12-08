@@ -16,6 +16,9 @@
 
 name: 'Ubuntu Version Sync Check'
 
+permissions:
+  contents: read
+
 on:
   pull_request:
     types: [opened, synchronize, reopened]
@@ -33,6 +36,7 @@ jobs:
       with:
         # Fetch all history so we can diff against the base branch.
         fetch-depth: 0
+        persist-credentials: false
 
     - name: 'Run sync check'
       run: |
