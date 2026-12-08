@@ -17,12 +17,10 @@ When making changes to any of the base images, it's crucial to test them using t
 
 ### Architecture Overview
 
-The trial build system now supports building multiple Ubuntu base variants in parallel to accelerate testing. The supported variants are:
-- `latest` (based on the default `Dockerfile`)
-- `ubuntu-20-04` (based on `ubuntu-20-04.Dockerfile`)
+The trial build system builds the supported Ubuntu base variant:
 - `ubuntu-24-04` (based on `ubuntu-24-04.Dockerfile`)
 
-When a trial build is triggered on a Pull Request that modifies files in `infra/base-images/`, the system initiates three separate, parallel builds in Google Cloud Build (GCB). Each of these builds is responsible for building all base images for a single Ubuntu variant. This parallel architecture allows for faster feedback on changes across different base OS versions.
+When a trial build is triggered on a Pull Request that modifies files in `infra/base-images/`, the system builds all base images for the supported Ubuntu variant in Google Cloud Build (GCB) and tests them against a subset of OSS-Fuzz projects.
 
 ### How to Trigger a Trial Build
 
@@ -31,7 +29,7 @@ When a trial build is triggered on a Pull Request that modifies files in `infra/
     ```
     /gcbrun trial_build.py all
     ```
-3.  This command will be picked up by our CI system. It will first trigger a "coordinator" build, which then spawns the three parallel builds for the different Ubuntu variants. You can monitor the progress of these builds directly in the Google Cloud Build interface linked in your PR.
+3.  This command will be picked up by our CI system. It triggers a "coordinator" build, which spawns the Google Cloud Build job for the supported Ubuntu variant. You can monitor the progress of the build directly in the Google Cloud Build interface linked in your PR.
 
 ## Dependency Tree
 
