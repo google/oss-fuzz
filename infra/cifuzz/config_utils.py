@@ -34,6 +34,10 @@ BASE_OS_VERSION_REGEX = re.compile(r'\s*base_os_version\s*:\s*([^\s]+)')
 
 # TODO(metzman): Set these on config objects so there's one source of truth.
 DEFAULT_ENGINE = 'libfuzzer'
+OS_RELEASE_PATH = '/etc/os-release'
+UBUNTU_24_04_VERSION = '24.04'
+CIFUZZ_PIVOTED_ENV_VAR = 'CIFUZZ_PIVOTED'
+EXCLUDED_PIVOT_ENV_VARS = frozenset({CIFUZZ_PIVOTED_ENV_VAR, 'PWD'})
 
 # This module deals a lot with env variables. Many of these will be set by users
 # and others beyond CIFuzz's control. Thus, you should be careful about using
@@ -239,42 +243,56 @@ class BaseConfig:
 
 def pivot_to_ubuntu_24_04(image_suffix, script_path, check_result=True):
   """Pivots execution to an Ubuntu 24.04 container if needed."""
-  with open('/etc/os-release') as file_handle:
-    if '24.04' not in file_handle.read():
-      logging.info(
-          'Base OS version is Ubuntu 24.04, but running in a different OS. Pivoting to Ubuntu 24.04 container.'
-      )
-      env = os.environ.copy()
-      # Ensure we don't loop indefinitely.
-      env['CIFUZZ_PIVOTED'] = '1'
-      command = [
-          'docker', 'run', '--rm', '--privileged', '--volumes-from',
-          os.environ.get('HOSTNAME', ''), '-e', 'CIFUZZ_PIVOTED=1'
-      ]
-      # Propagate environment variables.
-      for key, value in os.environ.items():
-        command.extend(['-e', f'{key}={value}'])
+  if os.environ.get(CIFUZZ_PIVOTED_ENV_VAR) or _is_running_ubuntu_24_04():
+    return None
 
-      # Use the ubuntu-24-04 version of the image.
-      command.append('--entrypoint')
-      command.append('python3')
-      command.append(
-          f'gcr.io/oss-fuzz-base/clusterfuzzlite-{image_suffix}:ubuntu-24-04-v1'
-      )
+  logging.info(
+      'Base OS version is Ubuntu 24.04, but running in a different OS. '
+      'Pivoting to Ubuntu 24.04 container.')
+  command = _build_ubuntu_24_04_pivot_command(image_suffix, script_path,
+                                              os.getcwd())
+  if check_result:
+    subprocess.check_call(command)
+    return 0
 
-      # Run the same command.
-      command.append(script_path)
+  try:
+    subprocess.check_call(command)
+  except subprocess.CalledProcessError as error:
+    return error.returncode
+  return 0
 
-      if check_result:
-        subprocess.check_call(command)
-        return 0
-      else:
-        try:
-          subprocess.check_call(command)
-        except subprocess.CalledProcessError as e:
-          return e.returncode
-        return 0
-  return None
+
+def _is_running_ubuntu_24_04():
+  """Returns True if the current container is running Ubuntu 24.04."""
+  with open(OS_RELEASE_PATH, encoding='utf-8') as file_handle:
+    return UBUNTU_24_04_VERSION in file_handle.read()
+
+
+def _build_ubuntu_24_04_pivot_command(image_suffix, script_path, working_dir):
+  """Builds the docker run command to pivot to an Ubuntu 24.04 container."""
+  command = [
+      'docker',
+      'run',
+      '--rm',
+      '--privileged',
+      '--volumes-from',
+      os.environ.get('HOSTNAME', ''),
+      '--workdir',
+      working_dir,
+      '-e',
+      f'{CIFUZZ_PIVOTED_ENV_VAR}=1',
+  ]
+  for key, value in os.environ.items():
+    if key not in EXCLUDED_PIVOT_ENV_VARS:
+      command.extend(['-e', f'{key}={value}'])
+
+  command.extend([
+      '--entrypoint',
+      'python3',
+      f'gcr.io/oss-fuzz-base/clusterfuzzlite-{image_suffix}:ubuntu-24-04-v1',
+      script_path,
+  ])
+  return command
 
 
 def _get_platform_config(cfl_platform):
