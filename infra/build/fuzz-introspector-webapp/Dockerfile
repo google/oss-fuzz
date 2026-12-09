@@ -21,7 +21,7 @@ ENV PYTHONUNBUFFERED True
 # The slim image has no git, and the clones below need it. Upgrade too, so
 # Debian security fixes land without waiting for a new python image.
 RUN apt-get update && \
-    apt-get upgrade -y && \
+    DEBIAN_FRONTEND=noninteractive apt-get upgrade -y --with-new-pkgs --no-install-recommends && \
     apt-get install -y --no-install-recommends git && \
     rm -rf /var/lib/apt/lists/*
 
