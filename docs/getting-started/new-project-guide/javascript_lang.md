@@ -64,7 +64,7 @@ sanitizers:
 
 ### Dockerfile
 
-The Dockerfile should start by `FROM gcr.io/oss-fuzz-base/base-builder-javascript`
+The Dockerfile should start by `FROM gcr.io/oss-fuzz-base/base-builder-javascript:ubuntu-24-04`
 
 The OSS-Fuzz base Docker images already come with Node.js 19 and `npm` pre-installed.
 Apart from that, you should usually not need to do more than to clone the

@@ -51,6 +51,7 @@ RUN git clone --depth 1 https://github.com/libyal/libwtcdb.git libwtcdb
 RUN git clone --depth 1 https://github.com/libyal/libwrc.git libwrc
 
 RUN git clone --depth 1 https://github.com/libyal/libfsapfs.git libfsapfs
+RUN git clone --depth 1 https://github.com/libyal/libfsclfs.git libfsclfs
 RUN git clone --depth 1 https://github.com/libyal/libfsext.git libfsext
 RUN git clone --depth 1 https://github.com/libyal/libfsfat.git libfsfat
 RUN git clone --depth 1 https://github.com/libyal/libfshfs.git libfshfs

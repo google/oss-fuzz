@@ -236,11 +236,8 @@ You can checkout CIFuzz configs for OSS-Fuzz projects. Example -
 
 ## Ubuntu 24.04 Support
 
-CIFuzz supports building and running fuzzers in an Ubuntu 24.04 environment.
-Existing projects will continue to use the legacy environment (Ubuntu 20.04) by default,
-preserving current behavior.
-
-To migrate your project to Ubuntu 24.04, add the following line to your `project.yaml`:
+CIFuzz builds and runs fuzzers in an Ubuntu 24.04 environment by default.
+To make the base OS explicit in your project configuration, add the following line to your `project.yaml`:
 
 ```yaml
 base_os_version: ubuntu-24-04

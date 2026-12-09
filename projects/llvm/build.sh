@@ -79,10 +79,19 @@ readonly CLANG_DICT_FUZZERS=( \
   clang-objc-fuzzer \
 )
 
+CMAKE_EXTRA_ARGS=()
 case $SANITIZER in
   address) LLVM_SANITIZER="Address" ;;
   undefined) LLVM_SANITIZER="Undefined" ;;
-  memory) LLVM_SANITIZER="MemoryWithOrigins" ;;
+  memory)
+    LLVM_SANITIZER="MemoryWithOrigins"
+    clang -O2 -fPIC -fno-builtin -fno-sanitize=all \
+        -c "${SRC}/msan_fuzzer_init_wrap.c" \
+        -o "${WORK}/msan_fuzzer_init_wrap.o"
+    CMAKE_EXTRA_ARGS+=(
+      "-DCMAKE_EXE_LINKER_FLAGS=${LDFLAGS:+${LDFLAGS} }${WORK}/msan_fuzzer_init_wrap.o -Wl,--wrap=LLVMFuzzerInitialize"
+    )
+    ;;
   *) LLVM_SANITIZER="" ;;
 esac
 case "${LIB_FUZZING_ENGINE}" in
@@ -104,6 +113,7 @@ cmake -GNinja -DCMAKE_BUILD_TYPE=Release ../$LLVM \
     -DCMAKE_CXX_COMPILER="${CXX}" \
     -DCMAKE_C_FLAGS="${CFLAGS}" \
     -DCMAKE_CXX_FLAGS="${CXXFLAGS}" \
+    ${CMAKE_EXTRA_ARGS[@]+"${CMAKE_EXTRA_ARGS[@]}"} \
     "${CMAKE_FUZZING_CONFIG}" \
     -DLLVM_NO_DEAD_STRIP=ON \
     -DLLVM_USE_SANITIZER="${LLVM_SANITIZER}" \

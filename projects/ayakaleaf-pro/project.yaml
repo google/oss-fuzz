@@ -1,0 +1,9 @@
+base_os_version: ubuntu-24-04
+homepage: "https://ayakaleaf-pro.ayaka.space"
+language: javascript
+primary_contact: "ayaka@outlook.in"
+main_repo: "https://github.com/ayaka-notes/ayakaleaf-pro.git"
+fuzzing_engines:
+  - libfuzzer
+sanitizers:
+  - none

@@ -14,7 +14,7 @@
 #
 ################################################################################
 
-FROM gcr.io/oss-fuzz-base/base-builder-python
+FROM gcr.io/oss-fuzz-base/base-builder-python:ubuntu-24-04
 RUN mkdir -p /opt/oracle
 RUN cd /opt/oracle && \
     wget https://download.oracle.com/otn_software/linux/instantclient/216000/instantclient-basic-linux.x64-21.6.0.0.0dbru.zip && \
@@ -24,7 +24,7 @@ RUN cd /opt/oracle && \
     ldconfig
 
 ENV LD_LIBRARY_PATH=/opt/oracle/instantclient_21_6
-RUN apt-get install libaio1 libaio-dev
+RUN apt-get update && apt-get install libaio1 libaio-dev
 RUN pip3 install --upgrade pip && pip install requests
 
 RUN git clone https://github.com/oracle/python-cx_Oracle oracle-py-cx && \
