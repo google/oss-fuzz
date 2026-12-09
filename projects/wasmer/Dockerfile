@@ -19,12 +19,11 @@ FROM gcr.io/oss-fuzz-base/base-builder-rust:ubuntu-24-04
 RUN apt-get update && apt-get install -y make autoconf automake libtool \
 	zlib1g-dev libffi-dev build-essential libxml2-dev libzstd-dev zstd
 
-RUN git clone --depth 1 --recurse-submodules=lib/napi --shallow-submodules \
-    https://github.com/wasmerio/wasmer wasmer
+RUN git clone --depth 1 https://github.com/wasmerio/wasmer-engine wasmer
 
-RUN mkdir -p $SRC/.llvm && curl --proto '=https' --tlsv1.2 -sSf \
-    https://github.com/wasmerio/llvm-custom-builds/releases/download/23.x/llvm-linux-amd64.tar.zst -L -o -| \
-    tar --zstd -xf - --strip-components=1 -C $SRC/.llvm
+RUN mkdir -p $SRC/.llvm && curl --retry 3 --proto '=https' --tlsv1.2 -fsSL \
+    https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.5/LLVM-23.1.5-Linux-X64.tar.zst | \
+    tar -I 'zstd --long=30' -xf - --strip-components=1 -C $SRC/.llvm
 
 WORKDIR $SRC/wasmer
 
