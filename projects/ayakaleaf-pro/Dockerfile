@@ -1,5 +1,4 @@
-#!/bin/bash -eu
-# Copyright 2020 Google Inc.
+# Copyright 2026 Google LLC
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -15,4 +14,7 @@
 #
 ################################################################################
 
-compile_go_fuzzer github.com/grafana/loki/v3/pkg/logql/syntax FuzzParseExpr fuzz_parse_expr
+FROM gcr.io/oss-fuzz-base/base-builder-javascript:ubuntu-24-04
+RUN git clone --depth 1 https://github.com/ayaka-notes/ayakaleaf-pro.git ayakaleaf-pro
+COPY build.sh $SRC/
+WORKDIR $SRC/ayakaleaf-pro
