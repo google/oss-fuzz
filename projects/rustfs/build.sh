@@ -19,6 +19,7 @@ export RUSTUP_TOOLCHAIN=nightly
 export PATH="/rust/bin:$PATH"
 export CARGO_HOME="$WORK/cargo"
 export CARGO_TARGET_DIR="$WORK/target"
+export CARGO_BUILD_JOBS=1
 
 cd "$SRC/rustfs/fuzz"
 cargo fuzz build -O --no-default-features --features core
