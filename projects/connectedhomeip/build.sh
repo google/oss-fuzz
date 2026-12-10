@@ -134,8 +134,10 @@ gn gen out/fuzz_targets --args="$GN_ARGS"
 # FuzzTest binaries that call into them are also built against each of those backends. The X.509
 # code (CHIPCryptoPALmbedTLSCert.cpp) is shared by both, so the certificate binaries are built in
 # the mbedtls tree only.
+# They are skipped under MSan: the in-tree mbedTLS config enables MBEDTLS_HAVE_ASM, which mbedTLS
+# rejects when built with MemorySanitizer.
 BUILD_CRYPTO_BACKEND_TREES=false
-if [[ "${FUZZING_ENGINE:-libfuzzer}" == "libfuzzer" ]] && [ "${SANITIZER:-}" != "introspector" ]; then
+if [[ "${FUZZING_ENGINE:-libfuzzer}" == "libfuzzer" ]] && [ "${SANITIZER:-}" != "introspector" ] && [ "${SANITIZER:-}" != "memory" ]; then
   BUILD_CRYPTO_BACKEND_TREES=true
 fi
 CRYPTO_BACKEND_COMMON_PW_TARGETS="
