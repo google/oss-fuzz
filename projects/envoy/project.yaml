@@ -1,10 +1,9 @@
 homepage: "https://www.envoyproxy.io/"
 language: c++
-primary_contact: "htuch@google.com"
+primary_contact: "envoy-security@googlegroups.com"
 auto_ccs:
   - "mattklein123@gmail.com"
   - "jmarantz@google.com"
-  - "envoy-security@googlegroups.com"
   - "yavlasov@google.com"
   - "adip@google.com"
   - "yanjunxiang@google.com"
