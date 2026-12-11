@@ -1,0 +1,14 @@
+homepage: "https://tapyrus.chaintope.com/"
+main_repo: "https://github.com/chaintope/tapyrus-core.git"
+language: c++
+primary_contact: "security@chaintope.com"
+sanitizers:
+  - address
+  - undefined
+architectures:
+  - x86_64
+fuzzing_engines:
+  - libfuzzer
+  - afl
+  - honggfuzz
+base_os_version: ubuntu-24-04
