@@ -1,0 +1,5 @@
+homepage: "https://malguard.site/"
+main_repo: "https://github.com/MalGuard/malguard-core.git"
+language: javascript
+primary_contact: "contact@malguard.site"
+base_os_version: ubuntu-24-04
