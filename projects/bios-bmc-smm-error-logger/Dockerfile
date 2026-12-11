@@ -33,9 +33,7 @@ RUN git clone --depth 1 https://github.com/openbmc/libbej.git subprojects/libbej
     git clone --depth 1 https://github.com/openbmc/stdplus.git subprojects/stdplus && \
     git clone --depth 1 https://github.com/NVIDIA/stdexec.git subprojects/stdexec && \
     git clone --depth 1 https://github.com/fmtlib/fmt.git subprojects/fmt && \
-    git clone --depth 1 https://github.com/Naios/function2.git subprojects/function2 && \
     cp subprojects/sdbusplus/subprojects/stdexec.wrap subprojects/ && \
-    cp subprojects/stdplus/subprojects/fmt.wrap subprojects/ && \
-    cp subprojects/stdplus/subprojects/function2.wrap subprojects/
+    cp subprojects/stdplus/subprojects/fmt.wrap subprojects/
 
 COPY build.sh rde_fuzz.cpp fuzzing_meson.build generate_seeds.py rde_fuzz.dict rde_fuzz.options *.patch $SRC/
