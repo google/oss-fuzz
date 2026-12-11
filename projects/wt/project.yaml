@@ -5,6 +5,7 @@ primary_contact: "wt-security@emweb.be"
 auto_ccs:
   - "matthias@emweb.be"
   - "wim@emweb.be"
+  - "romain.mardulyn@emweb.be"
   - "ajsinghyadav00@gmail.com"
 fuzzing_engines:
   - libfuzzer
