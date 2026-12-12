@@ -117,8 +117,7 @@ fi
 #   the Check-In Protocol, without which the ICD Management cluster command
 #   handlers are not compiled and the fuzz target covering them is configured out.
 # - `target_ldflags` forces compiler to use LLVM's linker
-gn gen out/fuzz_targets \
-  --args="
+GN_ARGS="
     oss_fuzz=true \
     is_clang=true \
     enable_rtti=true \
@@ -128,6 +127,40 @@ gn gen out/fuzz_targets \
     chip_enable_icd_server=true \
     chip_enable_icd_checkin=true \
     target_ldflags=[\"-fuse-ld=lld\"]"
+gn gen out/fuzz_targets --args="$GN_ARGS"
+
+# The default tree above uses OpenSSL. Embedded products mostly build with the mbedTLS or PSA
+# crypto backends, which have their own crypto PAL and session keystore implementations, so the
+# FuzzTest binaries that call into them are also built against each of those backends. The X.509
+# code (CHIPCryptoPALmbedTLSCert.cpp) is shared by both, so the certificate binaries are built in
+# the mbedtls tree only.
+# They are skipped under MSan: the in-tree mbedTLS config enables MBEDTLS_HAVE_ASM, which mbedTLS
+# rejects when built with MemorySanitizer.
+BUILD_CRYPTO_BACKEND_TREES=false
+if [[ "${FUZZING_ENGINE:-libfuzzer}" == "libfuzzer" ]] && [ "${SANITIZER:-}" != "introspector" ] && [ "${SANITIZER:-}" != "memory" ]; then
+  BUILD_CRYPTO_BACKEND_TREES=true
+fi
+CRYPTO_BACKEND_COMMON_PW_TARGETS="
+    fuzz-chip-crypto-pal-pw
+    fuzz-crypto-primitives-pw
+    fuzz-PASE-pw
+    fuzz-session-manager-group-pw
+    fuzz-session-manager-group-counter-pw
+    fuzz-icd-check-in-pw
+    fuzz-icd-check-in-handler-pw"
+declare -A CRYPTO_BACKEND_PW_TARGETS=(
+  [mbedtls]="$CRYPTO_BACKEND_COMMON_PW_TARGETS fuzz-CASE-pw fuzz-chip-cert-pw fuzz-tls-certificate-management-pw"
+  [psa]="$CRYPTO_BACKEND_COMMON_PW_TARGETS fuzz-CASE-pw"
+)
+declare -A CRYPTO_BACKEND_GN_ARGS=(
+  [mbedtls]='chip_crypto="mbedtls"'
+  [psa]='chip_crypto="psa" chip_crypto_psa_aead_single_part=true'
+)
+if [ "$BUILD_CRYPTO_BACKEND_TREES" == "true" ]; then
+  for backend in mbedtls psa; do
+    gn gen "out/fuzz_targets_$backend" --args="$GN_ARGS ${CRYPTO_BACKEND_GN_ARGS[$backend]}"
+  done
+fi
 
 # Deactivate Pigweed environment to use OSS-Fuzz toolchains
 deactivate
@@ -147,6 +180,28 @@ if [[ "${FUZZING_ENGINE:-libfuzzer}" == "libfuzzer" ]]; then
   bash "$SRC/connectedhomeip/scripts/build/gen_pw_fuzztest_oss_fuzz_wrappers.sh" \
     "$OUT" out/fuzz_targets/chip_pw_fuzztest/tests/fuzz-*-pw
 
+  # Binaries from the crypto backend trees get the backend in their name
+  # (fuzz-chip-cert-pw -> fuzz-chip-cert-mbedtls-pw), so their wrappers do not overwrite the
+  # OpenSSL ones in $OUT.
+  if [ "$BUILD_CRYPTO_BACKEND_TREES" == "true" ]; then
+    for backend in mbedtls psa; do
+      tree="out/fuzz_targets_$backend"
+      ninja_targets=()
+      renamed_binaries=()
+      mkdir -p "$tree/oss_fuzz_renamed"
+      for name in ${CRYPTO_BACKEND_PW_TARGETS[$backend]}; do
+        ninja_targets+=("chip_pw_fuzztest/tests/$name")
+        renamed_binaries+=("$tree/oss_fuzz_renamed/${name%-pw}-$backend-pw")
+      done
+      ninja -C "$tree" "${ninja_targets[@]}"
+      for i in "${!ninja_targets[@]}"; do
+        cp "$tree/${ninja_targets[$i]}" "${renamed_binaries[$i]}"
+      done
+      bash "$SRC/connectedhomeip/scripts/build/gen_pw_fuzztest_oss_fuzz_wrappers.sh" \
+        "$OUT" "${renamed_binaries[@]}"
+    done
+  fi
+
   # The FuzzChipCert harness seeds from a source-tree directory that is not present in the
   # OSS-Fuzz runner (which runs fuzzers without the build tree). Provide those seeds the
   # location-independent OSS-Fuzz way -- one <target>_seed_corpus.zip per generated chip-cert
@@ -154,7 +209,7 @@ if [[ "${FUZZING_ENGINE:-libfuzzer}" == "libfuzzer" ]]; then
   # directory being absent.)
   chip_cert_seeds=credentials/test/operational-certificates-error-cases
   if [ -d "$chip_cert_seeds" ]; then
-    for wrapper in "$OUT"/fuzz-chip-cert-pw@*; do
+    for wrapper in "$OUT"/fuzz-chip-cert-pw@* "$OUT"/fuzz-chip-cert-mbedtls-pw@*; do
       [ -e "$wrapper" ] || continue
       python3 -m zipfile -c "${wrapper}_seed_corpus.zip" "$chip_cert_seeds"/
     done
