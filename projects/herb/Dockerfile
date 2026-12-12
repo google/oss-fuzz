@@ -27,7 +27,8 @@ RUN cd $SRC/herb && \
         exit \
       }' Gemfile.lock) && \
     git init -q vendor/prism && \
-    git -C vendor/prism fetch -q --depth 1 "$1" "$2" && \
+    git -C vendor/prism remote add origin "$1" && \
+    git -C vendor/prism fetch -q --depth 1 origin "$2" && \
     git -C vendor/prism checkout -q FETCH_HEAD
 WORKDIR $SRC/herb
 COPY build.sh $SRC/
