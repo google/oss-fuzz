@@ -15,25 +15,11 @@
 ################################################################################
 
 FROM gcr.io/oss-fuzz-base/base-builder-python:ubuntu-24-04
-RUN apt-get update && apt-get install -y cmake jq protobuf-compiler
-RUN git clone --depth 1 https://github.com/onnx/onnx.git onnx && \
-    cd onnx && \
-    git submodule update --init --recursive
-# Use the same dependency inventory as the checked-out ONNX CMake build.
-# Verify the source archives before unpacking them for offline FetchContent.
-RUN set -eu; \
-    sbom="$SRC/onnx/sbom.cdx.json"; \
-    nanobind_version=$(jq -er '.components[] | select(.name == "nanobind") | .version' "$sbom"); \
-    pip install "scikit-build-core>=0.11" "nanobind==$nanobind_version"; \
-    for dep in protobuf abseil-cpp; do \
-        component=$(jq -ce --arg dep "$dep" '.components[] | select(.name == $dep)' "$sbom"); \
-        url=$(printf '%s\n' "$component" | jq -er '.externalReferences[] | select(.type == "distribution") | .url'); \
-        digest=$(printf '%s\n' "$component" | jq -er '.hashes[] | select(.alg == "SHA-256") | .content'); \
-        wget -nv -O /tmp/dep.tar.gz "$url"; \
-        printf '%s  /tmp/dep.tar.gz\n' "$digest" | sha256sum --check --strict; \
-        mkdir -p "/deps/$dep"; \
-        tar -xzf /tmp/dep.tar.gz --strip-components=1 -C "/deps/$dep"; \
-    done; \
-    rm /tmp/dep.tar.gz
+RUN apt-get update && apt-get install -y cmake
+RUN git clone --depth 1 https://github.com/onnx/onnx.git onnx
+# Install the build requirements and stage the dependency sources declared by
+# the cloned checkout. build.sh repeats this for the checkout it builds.
+COPY prepare_deps.sh $SRC/
+RUN bash $SRC/prepare_deps.sh $SRC/onnx
 WORKDIR $SRC
 COPY build.sh $SRC/
