@@ -15,17 +15,25 @@
 ################################################################################
 
 FROM gcr.io/oss-fuzz-base/base-builder-python:ubuntu-24-04
-RUN apt-get update && apt-get install -y cmake protobuf-compiler
-RUN pip install "scikit-build-core>=0.11" "nanobind==2.12.0"
+RUN apt-get update && apt-get install -y cmake jq protobuf-compiler
 RUN git clone --depth 1 https://github.com/onnx/onnx.git onnx && \
     cd onnx && \
     git submodule update --init --recursive
-# Pre-download FetchContent dependencies (protobuf + abseil) so the build
-# works offline inside the container without network access at cmake time.
-RUN mkdir -p /deps/protobuf /deps/abseil-cpp && \
-    wget -qO- https://github.com/protocolbuffers/protobuf/releases/download/v25.1/protobuf-25.1.tar.gz | \
-        tar -xz --strip-components=1 -C /deps/protobuf && \
-    wget -qO- https://github.com/abseil/abseil-cpp/releases/download/20250127.0/abseil-cpp-20250127.0.tar.gz | \
-        tar -xz --strip-components=1 -C /deps/abseil-cpp
+# Use the same dependency inventory as the checked-out ONNX CMake build.
+# Verify the source archives before unpacking them for offline FetchContent.
+RUN set -eu; \
+    sbom="$SRC/onnx/sbom.cdx.json"; \
+    nanobind_version=$(jq -er '.components[] | select(.name == "nanobind") | .version' "$sbom"); \
+    pip install "scikit-build-core>=0.11" "nanobind==$nanobind_version"; \
+    for dep in protobuf abseil-cpp; do \
+        component=$(jq -ce --arg dep "$dep" '.components[] | select(.name == $dep)' "$sbom"); \
+        url=$(printf '%s\n' "$component" | jq -er '.externalReferences[] | select(.type == "distribution") | .url'); \
+        digest=$(printf '%s\n' "$component" | jq -er '.hashes[] | select(.alg == "SHA-256") | .content'); \
+        wget -nv -O /tmp/dep.tar.gz "$url"; \
+        printf '%s  /tmp/dep.tar.gz\n' "$digest" | sha256sum --check --strict; \
+        mkdir -p "/deps/$dep"; \
+        tar -xzf /tmp/dep.tar.gz --strip-components=1 -C "/deps/$dep"; \
+    done; \
+    rm /tmp/dep.tar.gz
 WORKDIR $SRC
 COPY build.sh $SRC/
