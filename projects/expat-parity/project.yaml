@@ -1,0 +1,8 @@
+homepage: "https://github.com/chemicalpeace/expat-parity"
+language: rust
+primary_contact: "gzhndmrbs@gmail.com"
+main_repo: "https://github.com/chemicalpeace/expat-parity"
+sanitizers:
+  - address
+fuzzing_engines:
+  - libfuzzer
