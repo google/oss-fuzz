@@ -30,7 +30,7 @@
 #
 ################################################################################
 
-# The first argument is the version tag, e.g., 'latest', 'ubuntu-20-04'.
+# The first argument is the version tag, e.g., 'latest', 'ubuntu-24-04'.
 VERSION_TAG=${1:-latest}
 
 IMAGE_LIST=(
