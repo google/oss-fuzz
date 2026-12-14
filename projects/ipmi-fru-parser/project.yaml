@@ -3,7 +3,7 @@ language: c++
 primary_contact: "javanlacerda@google.com"
 auto_ccs:
   - pedroysb@google.com
-  - cloud-ti-fuzzing+bugs@google.com
+  - cloud-ti-fuzzing-external+bugs@google.com
 fuzzing_engines:
   - libfuzzer
 sanitizers:

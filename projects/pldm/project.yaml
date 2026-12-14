@@ -3,6 +3,7 @@ language: c++
 primary_contact: "javanlacerda@google.com"
 auto_ccs:
   - "javanlacerda@google.com"
+  - "cloud-ti-fuzzing-external+bugs@google.com"
 sanitizers:
   - address
   - undefined
