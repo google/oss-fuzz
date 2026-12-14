@@ -35,12 +35,6 @@ cd "$SRC/zebra"
 # the workspace root. The address/default build uses --fuzz-dir, unaffected.
 ln -sfn zebra-fuzz/fuzz fuzz
 
-# Zebra pins rust-toolchain.toml to a STABLE channel (the zebrad MSRV), but
-# cargo-fuzz needs nightly for -Zsanitizer. base-builder-rust defaults to
-# nightly, but the repo's stable pin can win and break the build with
-# "error: 1 nightly option were parsed". Force nightly so the build is robust.
-export RUSTUP_TOOLCHAIN=nightly
-
 # Explicit white-list — only these 13 enrolled targets are built (for sanitizer
 # runs) and copied to $OUT. We do NOT glob fuzz/fuzz_targets/*.rs, so no
 # held-back / out-of-scope target can leak into the published fuzzer set.
@@ -65,21 +59,28 @@ WHITELIST=(
     ironwood_value_balance_codec_fuzz
 )
 
-# Cap default Cargo parallelism to stay within CI and Cloud Build memory
-# limits while still respecting any caller-supplied override.
-export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-8}"
+# Override ThinLTO from Zebra's workspace [profile.release] so neither
+# sanitizer nor coverage builds hit SIGKILL (exit 137) under concurrent
+# ThinLTO linking on 16 GB CI runners.
+export CARGO_PROFILE_RELEASE_LTO=off
 
 # -O builds the fuzzers in release mode (the OSS-Fuzz Rust convention).
 if [[ "${SANITIZER:-}" == "coverage" ]]; then
-    # The OSS-Fuzz coverage cargo wrapper intercepts `cargo fuzz build` and
-    # invokes `cargo build --bins` in dev mode; run it once rather than once
-    # per target.
+    # The OSS-Fuzz coverage cargo wrapper invokes plain `cargo build --bins`
+    # across all binaries in one invocation, so cap default parallelism lower
+    # than single-target sanitizer builds to stay within CI memory limits.
+    export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-4}"
+    # The Ubuntu 24.04 runner merges profiles with LLVM 22. Pin Rust 1.97.0
+    # (LLVM 22) here because rolling nightly emits newer profraw versions.
+    export RUSTUP_TOOLCHAIN=1.97.0
     cargo fuzz build -O --fuzz-dir zebra-fuzz/fuzz
 else
-    # Override ThinLTO from Zebra's workspace [profile.release] and link one
-    # enrolled target at a time so sanitizer builds do not hit SIGKILL under
-    # concurrent ThinLTO linking across all workspace binaries.
-    export CARGO_PROFILE_RELEASE_LTO=off
+    # Cap default Cargo parallelism to stay within CI and Cloud Build memory
+    # limits while still respecting any caller-supplied override.
+    export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-8}"
+    # Zebra pins rust-toolchain.toml to a stable channel, but cargo-fuzz needs
+    # nightly for -Zsanitizer. Force nightly so the build is robust.
+    export RUSTUP_TOOLCHAIN=nightly
     for t in "${WHITELIST[@]}"; do
         cargo fuzz build -O --fuzz-dir zebra-fuzz/fuzz "$t"
     done
