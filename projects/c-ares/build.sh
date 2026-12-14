@@ -69,11 +69,11 @@ zip -j $OUT/ares_parse_reply_fuzzer_seed_corpus.zip $SRC/c-ares/test/fuzzinput/*
 zip -j $OUT/ares_create_query_fuzzer_seed_corpus.zip \
     $SRC/c-ares/test/fuzznames/*
 zip -j $OUT/ares_dns_response_fuzzer_seed_corpus.zip \
-    $SRC/c-ares/test/fuzzinput-response/*
+    $SRC/c-ares/test/fuzzresponse/*
 zip -j $OUT/ares_dns_record_build_fuzzer_seed_corpus.zip \
-    $SRC/c-ares/test/fuzzbuild-seeds/*
+    $SRC/c-ares/test/fuzzbuild/*
 zip -j $OUT/ares_config_files_fuzzer_seed_corpus.zip \
-    $SRC/c-ares/test/fuzzconfig-seeds/*
+    $SRC/c-ares/test/fuzzconfig/*
 
 # Prepare dict and options for fuzzers
 cp $SRC/*.dict $OUT/
