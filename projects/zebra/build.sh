@@ -41,29 +41,18 @@ ln -sfn zebra-fuzz/fuzz fuzz
 # "error: 1 nightly option were parsed". Force nightly so the build is robust.
 export RUSTUP_TOOLCHAIN=nightly
 
-# -O builds the fuzzers in release mode (the OSS-Fuzz Rust convention).
-cargo fuzz build -O --fuzz-dir zebra-fuzz/fuzz
-
-# Support both a standalone fuzz crate and membership in Zebra's root workspace.
-FUZZ_TARGET_DIR=$(cargo metadata --manifest-path zebra-fuzz/fuzz/Cargo.toml \
-    --no-deps --format-version 1 | jq -er '.target_directory')
-FUZZ_OUT="$FUZZ_TARGET_DIR/x86_64-unknown-linux-gnu/release"
-
-# Explicit white-list — only these 14 targets are copied to $OUT. We do NOT glob
-# fuzz/fuzz_targets/*.rs, so no held-back / out-of-scope target can leak into the
-# published fuzzer set.
+# Explicit white-list — only these 13 enrolled targets are built (for sanitizer
+# runs) and copied to $OUT. We do NOT glob fuzz/fuzz_targets/*.rs, so no
+# held-back / out-of-scope target can leak into the published fuzzer set.
 #
-# Zebra ships 15 harnesses; block_deep_fuzz is deliberately held out of the
-# initial enrolment. block_deserialize already covers the same parse surface,
-# and OSS-Fuzz splits a project's compute across its targets, so enrolling both
-# would spend the working targets' budget on redundant coverage at the most
-# expensive target's rate. It is re-enrolled by adding one line here once the
-# restructuring tracked in ZcashFoundation/zebra#11261 lands.
+# script_flag_matrix_fuzz was retired in ZcashFoundation/zebra#12789 when
+# zcash_script 0.7 removed the legacy C++ script interpreter.
+# block_deep_fuzz (tracked in ZcashFoundation/zebra#11261) and
+# block_parallel_decode remain local to Zebra.
 WHITELIST=(
     rpc_handler_fuzz
     jsonrpsee_envelope_fuzz
     script_verify_fuzz
-    script_flag_matrix_fuzz
     address_fuzz
     note_commitment_tree_fuzz
     equihash_fuzz
@@ -75,6 +64,31 @@ WHITELIST=(
     v6_transaction_semantic_fuzz
     ironwood_value_balance_codec_fuzz
 )
+
+# Cap default Cargo parallelism to stay within CI and Cloud Build memory
+# limits while still respecting any caller-supplied override.
+export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-8}"
+
+# -O builds the fuzzers in release mode (the OSS-Fuzz Rust convention).
+if [[ "${SANITIZER:-}" == "coverage" ]]; then
+    # The OSS-Fuzz coverage cargo wrapper intercepts `cargo fuzz build` and
+    # invokes `cargo build --bins` in dev mode; run it once rather than once
+    # per target.
+    cargo fuzz build -O --fuzz-dir zebra-fuzz/fuzz
+else
+    # Override ThinLTO from Zebra's workspace [profile.release] and link one
+    # enrolled target at a time so sanitizer builds do not hit SIGKILL under
+    # concurrent ThinLTO linking across all workspace binaries.
+    export CARGO_PROFILE_RELEASE_LTO=off
+    for t in "${WHITELIST[@]}"; do
+        cargo fuzz build -O --fuzz-dir zebra-fuzz/fuzz "$t"
+    done
+fi
+
+# Support both a standalone fuzz crate and membership in Zebra's root workspace.
+FUZZ_TARGET_DIR=$(cargo metadata --manifest-path zebra-fuzz/fuzz/Cargo.toml \
+    --no-deps --format-version 1 | jq -er '.target_directory')
+FUZZ_OUT="$FUZZ_TARGET_DIR/x86_64-unknown-linux-gnu/release"
 
 for t in "${WHITELIST[@]}"; do
     cp "$FUZZ_OUT/$t" "$OUT/"
