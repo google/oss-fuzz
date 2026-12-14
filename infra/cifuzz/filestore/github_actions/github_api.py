@@ -86,7 +86,14 @@ def _get_items(url, headers):
     assert len(keys) == 1, keys
     items_key = keys[0]
 
-    for item in response_json[items_key]:
+    items = response_json[items_key]
+    if not items:
+      # The list can end before |total_num_items|, for example when artifacts
+      # expire or are deleted while it is being read. Every later page is
+      # empty too, so requesting more would only use up the API quota.
+      return
+
+    for item in items:
       yield item
       item_num += 1
 
