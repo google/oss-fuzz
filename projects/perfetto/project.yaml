@@ -32,5 +32,5 @@ fuzzing_engines:
 sanitizers:
   - address
   - undefined
-main_repo: 'https://android.googlesource.com/platform/external/perfetto/'
+main_repo: 'https://github.com/google/perfetto.git'
 base_os_version: ubuntu-24-04

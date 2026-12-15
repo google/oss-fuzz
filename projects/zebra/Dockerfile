@@ -21,15 +21,22 @@
 FROM gcr.io/oss-fuzz-base/base-builder-rust:ubuntu-24-04
 
 # System deps the Zebra workspace needs beyond base-builder-rust:
-#   - cmake / clang / libclang-dev : build the zcash_script C/C++ library reached
-#     through the zebra-script FFI (script_verify / script_flag_matrix). rocksdb's
-#     librocksdb-sys always runs bindgen, so libclang is a hard, workspace-wide
-#     build dependency even when a system RocksDB is linked.
-#   - protobuf-compiler : zebra-rpc pulls tonic, whose build script invokes protoc.
+#   - cmake / clang / libclang-dev: librocksdb-sys always runs bindgen, so
+#     libclang is a workspace-wide build dependency.
+#   - protobuf-compiler: zebra-rpc pulls tonic, whose build script invokes protoc.
+#   - libjpeg-dev / zlib1g-dev / libyaml-dev: required by the base-builder
+#     Introspector compile step, which runs `apt-get install` without
+#     `apt-get update` after this Dockerfile clears /var/lib/apt/lists.
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
-        cmake clang libclang-dev protobuf-compiler && \
+        cmake clang libclang-dev protobuf-compiler \
+        libjpeg-dev zlib1g-dev libyaml-dev && \
     rm -rf /var/lib/apt/lists/*
+
+# Preinstall Rust 1.97.0 (LLVM 22) for SANITIZER=coverage builds so raw
+# profiles match the LLVM 22 llvm-profdata/llvm-cov tools in
+# base-runner:ubuntu-24-04.
+RUN rustup toolchain install 1.97.0 --profile minimal
 
 # Two clones: the harnesses are versioned in Zebra alongside the code they
 # exercise, while the binary seed archives live in a separate repository so that

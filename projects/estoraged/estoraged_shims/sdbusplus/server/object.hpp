@@ -12,20 +12,20 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 //
-// Done.
+////////////////////////////////////////////////////////////////////////////////
 
-#ifndef SHIM_ABSL_LOG_LOG_H_
-#define SHIM_ABSL_LOG_LOG_H_
+#ifndef SHIM_SDBUSPLUS_SERVER_OBJECT_HPP
+#define SHIM_SDBUSPLUS_SERVER_OBJECT_HPP
 
-#include <iostream>
+namespace sdbusplus {
+namespace server {
+namespace object {
 
-#define LOG(severity) std::cerr << #severity << ": "
-#define LOG_IF(severity, condition) if (condition) std::cerr << #severity << ": "
-#define LOG_EVERY_N(severity, n) std::cerr << #severity << ": "
-#define LOG_FIRST_N(severity, n) std::cerr << #severity << ": "
-#define LOG_EVERY_N_SEC(severity, n) std::cerr << #severity << ": "
-#define DLOG(severity) std::cerr << #severity << ": "
-#define VLOG(severity) std::cerr << "V" << severity << ": "
-#define DFATAL FATAL
+template <typename... Args>
+class object {};
 
-#endif  // SHIM_ABSL_LOG_LOG_H_
+}  // namespace object
+}  // namespace server
+}  // namespace sdbusplus
+
+#endif  // SHIM_SDBUSPLUS_SERVER_OBJECT_HPP

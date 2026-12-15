@@ -56,6 +56,7 @@ RUN git clone --depth 1 https://github.com/libyal/libfsext.git libfsext
 RUN git clone --depth 1 https://github.com/libyal/libfsfat.git libfsfat
 RUN git clone --depth 1 https://github.com/libyal/libfshfs.git libfshfs
 RUN git clone --depth 1 https://github.com/libyal/libfsntfs.git libfsntfs
+RUN git clone --depth 1 https://github.com/libyal/libfsrefs.git libfsrefs
 RUN git clone --depth 1 https://github.com/libyal/libfsxfs.git libfsxfs
 
 RUN git clone --depth 1 https://github.com/libyal/libbde.git libbde

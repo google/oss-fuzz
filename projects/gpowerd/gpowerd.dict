@@ -1,0 +1,72 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#      http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+################################################################################
+
+# Redfish JSON keys and values
+"@Message.ExtendedInfo"
+"MessageId"
+"Base.1.8.1.Success"
+"Base.1.13.0.GeneralError"
+"Success"
+"Results"
+"Devpath"
+"Devpaths"
+"Status"
+"Message"
+"ResetType"
+"ForceRestart"
+"@self"
+"node-1"
+
+# Protobuf textformat keywords for gPowerD
+"action_configs"
+"action_name"
+"action_type"
+"action_severity"
+"target_component"
+"node_entity_tag"
+"target_type"
+"ACTION_TARGET_TYPE_SYSTEM"
+"ACTION_TARGET_TYPE_PERIPHERAL"
+"ACTION_TYPE_CYCLE"
+"ACTION_TYPE_REBOOT"
+"ACTION_SEVERITY_FORCE"
+"precondition"
+"validation"
+"state_condition"
+"comparison_type"
+"COMPARISON_TYPE_EQ"
+"COMPARISON_TYPE_GE"
+"COMPARISON_TYPE_LT"
+"any_of"
+"all_of"
+"conditions"
+"timeout"
+"timeout_ms"
+"deadline"
+"abort"
+"boot_state"
+"boot_counter"
+"power_state"
+"daemon_state"
+"target_state"
+"flight_record"
+"flight_name"
+"step_id"
+"max_system_state_bytes"
+"disruption_timeout_seconds"
+"redfish"
+"json_body"
+"saved_action_records"

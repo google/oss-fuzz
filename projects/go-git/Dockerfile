@@ -24,7 +24,7 @@ RUN mkdir -p "${ORG_ROOT}"
 # The fuzzed components are scattered around multiple repositories, some of
 # which hold several Go modules. Here we clone all of them and cache the
 # dependencies of every module. build.sh then builds the fuzzers of each one.
-ARG REPOSITORIES="go-git go-billy reftable x"
+ARG REPOSITORIES="go-git go-billy reftable x gcfg go-xdiff"
 RUN for repo in ${REPOSITORIES}; do \
     git clone --depth 1 "https://github.com/go-git/${repo}" "${ORG_ROOT}/${repo}" || exit 1; \
     for mod in $(find "${ORG_ROOT}/${repo}" -name go.mod -not -path '*/testdata/*'); do \
