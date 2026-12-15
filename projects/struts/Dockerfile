@@ -14,13 +14,13 @@
 #
 ################################################################################
 
-FROM gcr.io/oss-fuzz-base/base-builder-jvm
+FROM gcr.io/oss-fuzz-base/base-builder-jvm:ubuntu-24-04
 
 #
 # install maven configuration, which is also used by gradles's publishToMavenLocal
 #
 ADD maven-settings.xml ${SRC}/
-RUN apt-get install -y xmlstarlet
+RUN apt-get update && apt-get install -y xmlstarlet
 RUN mkdir -p ~/.m2 && \
 	xmlstarlet ed \
 		-u "settings/localRepository" -v "${OUT}/m2/repository" \
@@ -48,7 +48,7 @@ WORKDIR ${SRC}
 #
 RUN git clone https://github.com/apache/struts ${LIBRARY_NAME}
 
-RUN apt install -y openjdk-17-jdk-headless
+RUN apt-get update && apt install -y openjdk-17-jdk-headless
 ENV JAVA_HOME /usr/lib/jvm/java-17-openjdk-amd64
 
 ADD build.sh ${SRC}/

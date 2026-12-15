@@ -19,12 +19,30 @@
 
 namespace lg2 {
 
-template<typename... Args>
+template <typename... Args>
+inline void emergency(const char*, Args&&...) {}
+
+template <typename... Args>
+inline void alert(const char*, Args&&...) {}
+
+template <typename... Args>
+inline void critical(const char*, Args&&...) {}
+
+template <typename... Args>
 inline void error(const char*, Args&&...) {}
 
-template<typename... Args>
+template <typename... Args>
+inline void warning(const char*, Args&&...) {}
+
+template <typename... Args>
+inline void notice(const char*, Args&&...) {}
+
+template <typename... Args>
 inline void info(const char*, Args&&...) {}
 
-} // namespace lg2
+template <typename... Args>
+inline void debug(const char*, Args&&...) {}
 
-#endif // SHIM_LG2_HPP
+}  // namespace lg2
+
+#endif  // SHIM_LG2_HPP

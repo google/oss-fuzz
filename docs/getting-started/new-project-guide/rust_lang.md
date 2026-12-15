@@ -61,7 +61,7 @@ fuzzing_engines:
 
 ### Dockerfile
 
-The Dockerfile should start by `FROM gcr.io/oss-fuzz-base/base-builder-rust`
+The Dockerfile should start by `FROM gcr.io/oss-fuzz-base/base-builder-rust:ubuntu-24-04`
 
 The OSS-Fuzz builder image has the latest nightly release of Rust as well as
 `cargo fuzz` pre-installed and in `PATH`. In the `Dockerfile` for your project

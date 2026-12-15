@@ -14,22 +14,26 @@
 #
 ################################################################################
 
-FROM gcr.io/oss-fuzz-base/base-builder
+FROM gcr.io/oss-fuzz-base/base-builder:ubuntu-24-04
 
-# Install ninja-build from apt, and the latest meson from pip3
-RUN apt-get update && apt-get install -y ninja-build && pip3 install meson
+# Install build tools, nlohmann/json headers, and zip for seed corpora
+RUN apt-get update && apt-get install -y \
+    ninja-build \
+    nlohmann-json3-dev \
+    zip && \
+    pip3 install meson
 
-# Install libpldm as a static library, disabling C++ bindings and tools
-RUN git clone --depth 1 https://github.com/openbmc/libpldm.git libpldm && \
-    cd libpldm && \
-    meson setup build --buildtype=release --default-library=static -Dtests=false -Dbindings=[] -Dtools=[] && \
-    ninja -C build install
+# Clone libpldm (built in build.sh with sanitizer/coverage instrumentation)
+RUN git clone --depth 1 https://github.com/openbmc/libpldm.git $SRC/libpldm
 
 # Clone the main pldm repository
 RUN git clone --depth 1 https://gbmc.googlesource.com/pldm/ pldm
 
-WORKDIR pldm
+WORKDIR $SRC/pldm
 
-COPY pldm_package_parser_fuzzer.cc $SRC/
+COPY pldm_package_parser_fuzzer.cc \
+     pldm_package_parser_fuzzer.dict \
+     pldm_fru_table_fuzzer.cc \
+     generate_seeds.py \
+     build.sh $SRC/
 COPY pldm_shims/ $SRC/pldm_shims/
-COPY build.sh $SRC/

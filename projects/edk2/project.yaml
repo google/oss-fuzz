@@ -12,3 +12,4 @@ vendor_ccs:
    - "edk2-hbfa-ossfuzz@intel.com"
 main_repo: "https://github.com/tianocore/edk2"
 file_github_issue: false
+base_os_version: ubuntu-24-04
