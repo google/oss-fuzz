@@ -12,19 +12,31 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 //
-// Done.
+////////////////////////////////////////////////////////////////////////////////
 
-#ifndef SHIM_ABSL_BASE_NULLABILITY_H_
-#define SHIM_ABSL_BASE_NULLABILITY_H_
+#ifndef SHIM_ONE_NODE_ENTITIES_API_PB_H_
+#define SHIM_ONE_NODE_ENTITIES_API_PB_H_
 
-namespace absl {
+#include <string>
 
-template <typename T>
-using Nullable = T;
+namespace net_model_unm {
+namespace proto {
 
-template <typename T>
-using Nonnull = T;
+enum NodeOperatingSystemType {
+  NOST_UNKNOWN = 0,
+  NOST_NODEOS = 1,
+};
 
-}  // namespace absl
+inline std::string NodeOperatingSystemType_Name(NodeOperatingSystemType val) {
+  switch (val) {
+    case NOST_NODEOS:
+      return "NOST_NODEOS";
+    default:
+      return "NOST_UNKNOWN";
+  }
+}
 
-#endif  // SHIM_ABSL_BASE_NULLABILITY_H_
+}  // namespace proto
+}  // namespace net_model_unm
+
+#endif  // SHIM_ONE_NODE_ENTITIES_API_PB_H_
