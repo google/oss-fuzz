@@ -20,3 +20,14 @@ mkdir build && cd build
 cmake .. -DBUILD_SHARED_LIBS=OFF
 make -j $(nproc)
 cp fuzz* $OUT/
+
+# Prepare the corpus and dicts for the fuzzers
+(cd "$SRC/tinyobjloader/fuzzer/corpus/mtlx" && zip -qr "$OUT/fuzz_tobj_mtlx_seed_corpus.zip" .)
+(cd "$SRC/tinyobjloader/fuzzer/corpus/phys" && zip -qr "$OUT/fuzz_tobj_phys_seed_corpus.zip" .)
+(cd "$SRC/tinyobjloader/fuzzer/corpus/refine" && zip -qr "$OUT/fuzz_tobj_refine_seed_corpus.zip" .)
+(cd "$SRC/tinyobjloader/fuzzer/corpus/subd" && zip -qr "$OUT/fuzz_tobj_subd_seed_corpus.zip" .)
+(cd "$SRC/tinyobjloader/fuzzer/corpus/tess" && zip -qr "$OUT/fuzz_tobj_tess_seed_corpus.zip" .)
+cp "$SRC/tinyobjloader/fuzzer/fuzz_tobj_mtlx.dict" "$OUT/"
+cp "$SRC/tinyobjloader/fuzzer/fuzz_tobj_phys.dict" "$OUT/"
+cp "$SRC/tinyobjloader/fuzzer/fuzz_tobj_refine.dict" "$OUT/"
+cp "$SRC/tinyobjloader/fuzzer/fuzz_tobj_subd.dict" "$OUT/"
