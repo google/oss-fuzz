@@ -17,6 +17,11 @@
 
 cd "$SRC/onnx"
 
+# The image staged the build requirements and dependency sources of the ONNX
+# checkout it cloned. Stage them again if the checkout built here declares
+# different ones, for example a local checkout mounted by infra/helper.py.
+bash "$SRC/prepare_deps.sh" "$SRC/onnx"
+
 # Build ONNX's own protobuf from source so it is compiled with -fPIC,
 # which is required to link into the Python extension .so.
 # Point FetchContent at pre-downloaded sources so cmake needs no network access.
