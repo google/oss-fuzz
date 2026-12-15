@@ -14,6 +14,8 @@
 #
 ################################################################################
 FROM gcr.io/oss-fuzz-base/base-builder-rust
+# The crates need a newer rustc than the image's pinned nightly.
+RUN rustup toolchain install nightly --profile minimal
 RUN git clone --depth 1 https://github.com/chemicalpeace/expat-parity expat-parity
 WORKDIR expat-parity
 COPY build.sh $SRC/
