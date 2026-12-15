@@ -12,19 +12,16 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 //
-// Done.
+////////////////////////////////////////////////////////////////////////////////
 
-#ifndef SHIM_ABSL_BASE_NULLABILITY_H_
-#define SHIM_ABSL_BASE_NULLABILITY_H_
+#pragma once
 
-namespace absl {
+#include <optional>
+#include <string>
 
-template <typename T>
-using Nullable = T;
+namespace sdbusplus
+{
 
-template <typename T>
-using Nonnull = T;
+using object_path = std::string;
 
-}  // namespace absl
-
-#endif  // SHIM_ABSL_BASE_NULLABILITY_H_
+} // namespace sdbusplus

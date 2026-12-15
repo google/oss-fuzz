@@ -39,7 +39,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
         return 0;
     }
 
-    switch (data[0] % 122) {
+    switch (data[0] % 125) {
         case 0: {  // decode_get_leak_detection_info_req
             if (size < 1 + sizeof(struct nsm_msg_hdr)) return 0;
             std::vector<uint8_t> msg_buf(data + 1, data + size);
@@ -1578,6 +1578,41 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
             memset(g_scratch[1], 0, 256);
             auto* out_1 = reinterpret_cast<uint16_t*>(g_scratch[1]);
             decode_disable_workload_power_profile_resp(msg, msg_buf.size(), out_0, out_1);
+            break;
+        }
+        case 122: {  // decode_get_pstate_req
+            if (size < 1 + sizeof(struct nsm_msg_hdr)) return 0;
+            std::vector<uint8_t> msg_buf(data + 1, data + size);
+            if (!validate_nsm_msg_length(msg_buf.data(), msg_buf.size())) return 0;
+            const auto* msg = reinterpret_cast<const struct nsm_msg*>(msg_buf.data());
+            decode_get_pstate_req(msg, msg_buf.size());
+            break;
+        }
+        case 123: {  // decode_get_pstate_resp
+            if (size < 1 + sizeof(struct nsm_msg_hdr)) return 0;
+            std::vector<uint8_t> msg_buf(data + 1, data + size);
+            if (!validate_nsm_msg_length(msg_buf.data(), msg_buf.size())) return 0;
+            const auto* msg = reinterpret_cast<const struct nsm_msg*>(msg_buf.data());
+            uint8_t cc = 0;
+            uint16_t reason_code = 0;
+            uint32_t pstate = 0;
+            decode_get_pstate_resp(msg, msg_buf.size(), &cc, &reason_code, &pstate);
+            break;
+        }
+        case 124: {  // decode_nsm_enforced_power_limit_changed_event
+            if (size < 2 + sizeof(struct nsm_msg_hdr)) return 0;
+            size_t max_records =
+                data[1] % (NSM_ENFORCED_POWER_LIMIT_CHANGED_MAX_RECORDS + 2);
+            std::vector<uint8_t> msg_buf(data + 2, data + size);
+            if (!validate_nsm_msg_length(msg_buf.data(), msg_buf.size())) return 0;
+            const auto* msg = reinterpret_cast<const struct nsm_msg*>(msg_buf.data());
+            uint16_t event_state = 0;
+            uint16_t record_count = 0;
+            std::vector<struct nsm_enforced_power_limit_record> records(
+                std::max<size_t>(max_records, 1));
+            decode_nsm_enforced_power_limit_changed_event(
+                msg, msg_buf.size(), &event_state, records.data(),
+                max_records, &record_count);
             break;
         }
     }
