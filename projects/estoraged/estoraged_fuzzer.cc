@@ -14,174 +14,468 @@
 //
 ////////////////////////////////////////////////////////////////////////////////
 
-#include <cstdint>
-#include <cstddef>
-#include <string>
-#include <vector>
-#include <fstream>
+#include <fcntl.h>
+#include <fuzzer/FuzzedDataProvider.h>
 #include <unistd.h>
-#include <cstring>
+
 #include <algorithm>
+#include <cerrno>
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
 #include <filesystem>
+#include <memory>
+#include <span>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <system_error>
+#include <vector>
 
-#include "pattern.hpp"
-#include "zero.hpp"
 #include "cryptErase.hpp"
+#include "fuzzer_common.hpp"
+#include "fuzzer_stubs.hpp"
+#include "pattern.hpp"
+#include "sanitize.hpp"
 #include "util.hpp"
+#include "verifyDriveGeometry.hpp"
+#include "zero.hpp"
 
-// Implement StubCryptsetup
-class StubCryptsetup : public estoraged::CryptsetupInterface {
-public:
-    int format_val = 0;
-    int keyslot_add_val = 0;
-    int load_val = 0;
-    int keyslot_change_val = 0;
-    int activate_val = 0;
-    int deactivate_val = 0;
-    int destroy_val = 0;
-    int max_slots_val = 8;
-    crypt_keyslot_info slot_status_val = CRYPT_SLOT_ACTIVE;
+namespace {
 
-    int cryptFormat(struct crypt_device*, const char*, const char*, const char*, const char*, const char*, size_t, void*) override { return format_val; }
-    int cryptKeyslotAddByVolumeKey(struct crypt_device*, int, const char*, size_t, const char*, size_t) override { return keyslot_add_val; }
-    int cryptLoad(struct crypt_device*, const char*, void*) override { return load_val; }
-    int cryptKeyslotChangeByPassphrase(struct crypt_device*, int, int, const char*, size_t, const char*, size_t) override { return keyslot_change_val; }
-    int cryptActivateByPassphrase(struct crypt_device*, const char*, int, const char*, size_t, uint32_t) override { return activate_val; }
-    int cryptDeactivate(struct crypt_device*, const char*) override { return deactivate_val; }
-    int cryptKeyslotDestroy(struct crypt_device*, int keyslot) override { return destroy_val; }
-    int cryptKeySlotMax(const char*) override { return max_slots_val; }
-    crypt_keyslot_info cryptKeySlotStatus(struct crypt_device*, int) override { return slot_status_val; }
-    std::string cryptGetDir() override { return "/tmp"; }
-};
+constexpr size_t kMaxBlockPlusSlack = (1024 * 1024) + 16;
 
-// Implement a simple Fd that reads from fuzzer input
-class FuzzerFd : public stdplus::fd::Fd {
-public:
-    FuzzerFd(const uint8_t* data, size_t size) : data_(data), size_(size), offset_(0) {}
+// Configurable in-memory Fd for exercising Pattern and Zero erase paths.
+class FuzzerIoFd : public stdplus::fd::Fd {
+ public:
+  FuzzerIoFd(uint8_t write_mode, uint8_t read_mode)
+      : write_mode_(write_mode), read_mode_(read_mode) {}
 
-    std::span<const std::byte> write(std::span<const std::byte> data) override {
-        return data;
+  std::span<const std::byte> write(std::span<const std::byte> data) override {
+    if (write_mode_ == 1) {
+      throw std::system_error(EIO, std::generic_category(), "fuzz write");
     }
-
-    std::span<std::byte> read(std::span<std::byte> buf) override {
-        if (offset_ >= size_) {
-            return buf.subspan(0, 0); // EOF
-        }
-        size_t to_read = std::min(buf.size(), size_  - offset_);
-        std::memcpy(buf.data(), data_ + offset_, to_read);
-        offset_ += to_read;
-        return buf.subspan(0, to_read);
+    if (write_mode_ == 2) {
+      static const std::vector<std::byte> kOverflow(kMaxBlockPlusSlack);
+      size_t over = std::min(data.size() + 1, kOverflow.size());
+      return std::span<const std::byte>(kOverflow.data(), over);
     }
-
-    int ioctl(unsigned long request, void* data) override {
-        if (request == BLKGETSIZE64) {
-            *reinterpret_cast<uint64_t*>(data) = 1024 * 1024; // 1MB
-        }
-        return 0;
+    if (write_mode_ == 0xFF) {
+      return {};
     }
+    size_t n = data.size();
+    if (write_mode_ == 0xFE && !did_partial_write_ && n > 1) {
+      did_partial_write_ = true;
+      n = std::min<size_t>(128, n / 2);
+    }
+    buffer_.insert(buffer_.end(), data.begin(), data.begin() + n);
+    return data.subspan(0, n);
+  }
 
-private:
-    const uint8_t* data_;
-    size_t size_;
-    size_t offset_;
-};
+  std::span<std::byte> read(std::span<std::byte> buf) override {
+    if (read_mode_ == 1) {
+      throw std::system_error(EIO, std::generic_category(), "fuzz read");
+    }
+    if (read_mode_ == 2) {
+      static std::vector<std::byte> kOverflow(kMaxBlockPlusSlack);
+      size_t over = std::min(buf.size() + 1, kOverflow.size());
+      return std::span<std::byte>(kOverflow.data(), over);
+    }
+    if (read_mode_ == 0xFF) {
+      return {};
+    }
+    if (read_offset_ >= buffer_.size()) {
+      // Throw immediately on EOF instead of sleeping 32ms per iteration.
+      throw std::runtime_error("fuzz eof");
+    }
+    size_t avail = std::min(buf.size(), buffer_.size() - read_offset_);
+    if (read_mode_ == 0xFE && !did_partial_read_ && avail > 1) {
+      did_partial_read_ = true;
+      avail = std::min<size_t>(128, avail / 2);
+    }
+    std::memcpy(buf.data(), buffer_.data() + read_offset_, avail);
+    read_offset_ += avail;
+    return buf.subspan(0, avail);
+  }
 
-// Stub the C functions that CryptHandle calls to avoid real I/O.
-extern "C" {
-struct crypt_device;
-int crypt_init(struct crypt_device** cd, const char*) {
-    *cd = reinterpret_cast<struct crypt_device*>(1); // dummy non-null
+  int ioctl(unsigned long request, void* data) override {
+    if (request == BLKGETSIZE64 && data != nullptr) {
+      *reinterpret_cast<uint64_t*>(data) = buffer_.size();
+    }
     return 0;
+  }
+
+  std::vector<std::byte>& buffer() { return buffer_; }
+  void resetRead() {
+    read_offset_ = 0;
+    did_partial_read_ = false;
+  }
+
+ private:
+  uint8_t write_mode_;
+  uint8_t read_mode_;
+  bool did_partial_write_ = false;
+  bool did_partial_read_ = false;
+  size_t read_offset_ = 0;
+  std::vector<std::byte> buffer_;
+};
+
+class FuzzerIoctlWrapper : public estoraged::IOCTLWrapperInterface {
+ public:
+  FuzzerIoctlWrapper(int multi_ret, int single_ret, bool multi_throw,
+                     bool single_throw)
+      : multi_ret_(multi_ret),
+        single_ret_(single_ret),
+        multi_throw_(multi_throw),
+        single_throw_(single_throw) {}
+
+  int doIoctl(std::string_view, unsigned long, struct mmc_ioc_cmd&) override {
+    if (single_throw_) {
+      throw std::runtime_error("fuzz ioctl");
+    }
+    return single_ret_;
+  }
+
+  int doIoctlMulti(std::string_view, unsigned long,
+                   struct estoraged::MmcIoMultiCmdErase&) override {
+    if (multi_throw_) {
+      throw std::runtime_error("fuzz ioctl multi");
+    }
+    return multi_ret_;
+  }
+
+ private:
+  int multi_ret_;
+  int single_ret_;
+  bool multi_throw_;
+  bool single_throw_;
+};
+
+void fuzzUtil(FuzzedDataProvider& fdp) {
+  const auto& base = estoraged_fuzz::scratchDir();
+  if (base.empty()) {
+    return;
+  }
+
+  uint8_t sub = fdp.ConsumeIntegralInRange<uint8_t>(0, 4);
+
+  if (sub == 0 || sub == 4) {
+    std::filesystem::path sysfsDir = base / "sysfs";
+    std::error_code ec;
+    std::filesystem::create_directories(sysfsDir, ec);
+
+    if (fdp.ConsumeBool()) {
+      estoraged_fuzz::writeFileBytes(sysfsDir / "life_time",
+                                     fdp.ConsumeRandomLengthString(64));
+    } else {
+      std::filesystem::remove(sysfsDir / "life_time", ec);
+    }
+
+    if (fdp.ConsumeBool()) {
+      estoraged_fuzz::writeFileBytes(sysfsDir / "name",
+                                     fdp.ConsumeRandomLengthString(64));
+    } else {
+      std::filesystem::remove(sysfsDir / "name", ec);
+    }
+
+    if (fdp.ConsumeBool()) {
+      estoraged_fuzz::writeFileBytes(sysfsDir / "serial",
+                                     fdp.ConsumeRandomLengthString(64));
+    } else {
+      std::filesystem::remove(sysfsDir / "serial", ec);
+    }
+
+    (void)estoraged::util::findPredictedMediaLifeLeftPercent(sysfsDir.string());
+    (void)estoraged::util::getPartNumber(sysfsDir);
+    (void)estoraged::util::getSerialNumber(sysfsDir);
+  }
+
+  if (sub == 1 || sub == 4) {
+    std::filesystem::path searchDir = base / "sysblock";
+    bool missingDir = fdp.ConsumeBool();
+    if (!missingDir) {
+      estoraged_fuzz::populateSearchDir(searchDir, fdp);
+    } else {
+      searchDir = base / "nonexistent_dir";
+    }
+    estoraged::StorageData data = estoraged_fuzz::consumeStorageData(fdp);
+    (void)estoraged::util::findDevice(data, searchDir);
+  }
+
+  if (sub == 2 || sub == 4) {
+    auto& cfg = stdplus::fd::fuzzOpenConfig();
+    cfg.block_size_bytes = fdp.ConsumeIntegral<uint64_t>();
+    cfg.fail_open = fdp.ConsumeBool();
+    cfg.fail_ioctl = fdp.ConsumeBool();
+    cfg.fail_direct_einval = fdp.ConsumeBool();
+    cfg.fail_direct_other = fdp.ConsumeBool();
+
+    try {
+      (void)estoraged::util::findSizeOfBlockDevice("/dev/fuzzblk");
+    } catch (...) {
+    }
+
+    auto access = static_cast<stdplus::fd::OpenAccess>(
+        fdp.ConsumeIntegralInRange<int>(0, 2));
+    try {
+      (void)estoraged::util::openBlockDeviceDirect("/dev/fuzzblk", access);
+    } catch (...) {
+    }
+  }
+
+  if (sub == 3 || sub == 4) {
+    if (fdp.ConsumeBool()) {
+      std::filesystem::path syncFile = base / "sync_file";
+      estoraged_fuzz::writeFileBytes(syncFile, "x");
+      int fd = ::open(syncFile.c_str(), O_RDWR);
+      if (fd >= 0) {
+        try {
+          estoraged::util::syncBlockDevice(fd, syncFile.string());
+        } catch (...) {
+        }
+        try {
+          estoraged::util::dropBlockDeviceCache(fd, syncFile.string());
+        } catch (...) {
+        }
+        ::close(fd);
+      }
+    } else {
+      try {
+        estoraged::util::syncBlockDevice(-1, "/dev/invalid");
+      } catch (...) {
+      }
+      try {
+        estoraged::util::dropBlockDeviceCache(-1, "/dev/invalid");
+      } catch (...) {
+      }
+    }
+  }
 }
-void crypt_free(struct crypt_device*) {
-    // do nothing
+
+void fuzzPattern(FuzzedDataProvider& fdp) {
+  uint64_t write_seed = fdp.ConsumeIntegral<uint64_t>();
+  uint64_t verify_seed =
+      fdp.ConsumeBool() ? write_seed : fdp.ConsumeIntegral<uint64_t>();
+  uint64_t drive_size = fdp.ConsumeIntegralInRange<uint64_t>(0, 8192);
+  if (fdp.ConsumeIntegral<uint8_t>() == 0xAA) {
+    // Exercise multi-block (2-block) direct I/O path occasionally.
+    drive_size += 1024 * 1024;
+  }
+
+  uint8_t write_mode = fdp.ConsumeIntegral<uint8_t>();
+  uint8_t read_mode = fdp.ConsumeIntegral<uint8_t>();
+  bool corrupt_byte = fdp.ConsumeBool();
+  uint32_t corrupt_offset = fdp.ConsumeIntegral<uint32_t>();
+  uint8_t corrupt_xor = fdp.ConsumeIntegral<uint8_t>();
+
+  FuzzerIoFd fd(write_mode, read_mode);
+  estoraged::Pattern writer("/dev/fuzzblk", write_seed);
+  try {
+    writer.writePattern(drive_size, fd);
+  } catch (...) {
+  }
+
+  if (fd.buffer().empty() && fdp.remaining_bytes() > 0) {
+    auto rem = fdp.ConsumeRemainingBytes<uint8_t>();
+    fd.buffer().resize(rem.size());
+    std::memcpy(fd.buffer().data(), rem.data(), rem.size());
+  }
+  if (corrupt_byte && !fd.buffer().empty()) {
+    size_t idx = corrupt_offset % fd.buffer().size();
+    fd.buffer()[idx] ^= std::byte{corrupt_xor ? corrupt_xor : uint8_t{1}};
+  }
+
+  fd.resetRead();
+  estoraged::Pattern verifier("/dev/fuzzblk", verify_seed);
+  try {
+    verifier.verifyPattern(drive_size, fd);
+  } catch (...) {
+  }
 }
+
+void fuzzZero(FuzzedDataProvider& fdp) {
+  uint64_t drive_size = fdp.ConsumeIntegralInRange<uint64_t>(0, 8192);
+  if (fdp.ConsumeIntegral<uint8_t>() == 0xAA) {
+    drive_size += 1024 * 1024;
+  }
+
+  uint8_t write_mode = fdp.ConsumeIntegral<uint8_t>();
+  uint8_t read_mode = fdp.ConsumeIntegral<uint8_t>();
+  uint8_t corrupt_kind = fdp.ConsumeIntegralInRange<uint8_t>(0, 3);
+  uint32_t corrupt_offset = fdp.ConsumeIntegral<uint32_t>();
+
+  FuzzerIoFd fd(write_mode, read_mode);
+  estoraged::Zero zero("/dev/fuzzblk");
+  try {
+    zero.writeZero(drive_size, fd);
+  } catch (...) {
+  }
+
+  if (fd.buffer().empty() && fdp.remaining_bytes() > 0) {
+    auto rem = fdp.ConsumeRemainingBytes<uint8_t>();
+    fd.buffer().resize(rem.size());
+    std::memcpy(fd.buffer().data(), rem.data(), rem.size());
+  }
+  if (!fd.buffer().empty()) {
+    if (corrupt_kind == 1) {
+      fd.buffer()[0] = std::byte{0x5A};
+    } else if (corrupt_kind == 2 && fd.buffer().size() > 1) {
+      size_t idx = 1 + (corrupt_offset % (fd.buffer().size() - 1));
+      fd.buffer()[idx] = std::byte{0xA5};
+    }
+  }
+
+  fd.resetRead();
+  try {
+    zero.verifyZero(drive_size, fd);
+  } catch (...) {
+  }
 }
+
+void fuzzCryptErase(FuzzedDataProvider& fdp) {
+  auto& st = estoraged_fuzz::stubState();
+  st.init_ret = fdp.ConsumeBool() ? 0 : -1;
+  st.init_null_handle = fdp.ConsumeBool();
+  st.load_ret = fdp.ConsumeBool() ? 0 : -1;
+  st.max_slots = fdp.ConsumeIntegralInRange<int>(-1, 16);
+  st.crypt_dir_null = fdp.ConsumeBool();
+  st.format_ret = fdp.ConsumeBool() ? 0 : -1;
+  st.keyslot_change_ret = fdp.ConsumeBool() ? 0 : -1;
+  st.keyslot_add_ret = fdp.ConsumeBool() ? 0 : -1;
+  st.activate_ret = fdp.ConsumeBool() ? 0 : -1;
+  st.deactivate_ret = fdp.ConsumeBool() ? 0 : -1;
+
+  static constexpr crypt_keyslot_info kStatuses[] = {
+      CRYPT_SLOT_INVALID, CRYPT_SLOT_INACTIVE, CRYPT_SLOT_ACTIVE,
+      CRYPT_SLOT_ACTIVE_LAST, CRYPT_SLOT_UNBOUND};
+  for (size_t i = 0; i < st.slot_statuses.size(); ++i) {
+    st.slot_statuses[i] = kStatuses[fdp.ConsumeIntegralInRange<size_t>(0, 4)];
+    st.destroy_rets[i] = fdp.ConsumeBool() ? 0 : -1;
+  }
+
+  // Uses default Cryptsetup implementation wired to deterministic C stubs.
+  estoraged::CryptErase cryptErase("/dev/fuzzblk");
+  try {
+    cryptErase.doErase();
+  } catch (...) {
+  }
+
+  // Exercise the remaining Cryptsetup wrapper methods as well.
+  estoraged::Cryptsetup cs;
+  (void)cs.cryptFormat(nullptr, CRYPT_LUKS2, "aes", "xts-plain64", nullptr,
+                       nullptr, 0, nullptr);
+  (void)cs.cryptKeyslotChangeByPassphrase(nullptr, 0, 0, "a", 1, "b", 1);
+  (void)cs.cryptKeyslotAddByVolumeKey(nullptr, 0, nullptr, 0, "a", 1);
+  (void)cs.cryptActivateByPassphrase(nullptr, "luks", 0, "a", 1, 0);
+  (void)cs.cryptDeactivate(nullptr, "luks");
+  (void)cs.cryptGetDir();
+}
+
+void fuzzSanitize(FuzzedDataProvider& fdp) {
+  static constexpr uint64_t kBoundarySizes[] = {
+      0ULL,
+      1ULL,
+      0x1FFULL,
+      0x200ULL,
+      0x400ULL,
+      0x7FFFFFFFULL,
+      0x80000000ULL,
+      0x80000001ULL,
+      4000000000ULL,
+      (uint64_t{1} << 32) * 512ULL,
+      (uint64_t{1} << 32) * 512ULL + 512ULL,
+      UINT64_MAX,
+  };
+
+  uint64_t drive_size = 0;
+  if (fdp.ConsumeBool()) {
+    drive_size = fdp.ConsumeIntegral<uint64_t>();
+  } else {
+    drive_size = kBoundarySizes[fdp.ConsumeIntegralInRange<size_t>(
+        0, std::size(kBoundarySizes) - 1)];
+  }
+
+  int multi_ret = fdp.ConsumeIntegralInRange<int>(-1, 1);
+  int single_ret = fdp.ConsumeIntegralInRange<int>(-1, 1);
+  bool multi_throw = fdp.ConsumeBool();
+  bool single_throw = fdp.ConsumeBool();
+
+  auto wrapper = std::make_unique<FuzzerIoctlWrapper>(
+      multi_ret, single_ret, multi_throw, single_throw);
+  estoraged::Sanitize sanitize("/dev/fuzzblk", std::move(wrapper));
+  try {
+    sanitize.doSanitize(drive_size);
+  } catch (...) {
+  }
+
+  // Also exercise IOCTLWrapperImpl + default doSanitize() via ManagedFd shim.
+  if (fdp.ConsumeBool()) {
+    auto& cfg = stdplus::fd::fuzzOpenConfig();
+    cfg.block_size_bytes = drive_size;
+    cfg.ioctl_ret = fdp.ConsumeIntegralInRange<int>(-1, 1);
+    cfg.fail_open = fdp.ConsumeBool();
+    cfg.fail_ioctl = fdp.ConsumeBool();
+
+    estoraged::Sanitize defaultSanitize("/dev/fuzzblk");
+    try {
+      defaultSanitize.doSanitize();
+    } catch (...) {
+    }
+  }
+}
+
+void fuzzVerifyGeometry(FuzzedDataProvider& fdp) {
+  uint64_t max_geom = fdp.ConsumeIntegral<uint64_t>();
+  uint64_t min_geom = fdp.ConsumeIntegral<uint64_t>();
+  uint64_t bytes = fdp.ConsumeIntegral<uint64_t>();
+
+  estoraged::VerifyDriveGeometry verify("/dev/fuzzblk");
+  try {
+    verify.geometryOkay(max_geom, min_geom, bytes);
+  } catch (...) {
+  }
+
+  auto& cfg = stdplus::fd::fuzzOpenConfig();
+  cfg.block_size_bytes = bytes;
+  cfg.fail_open = fdp.ConsumeBool();
+  try {
+    verify.geometryOkay(max_geom, min_geom);
+  } catch (...) {
+  }
+}
+
+}  // namespace
 
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
-    if (size < 1) return 0;
-
-    uint8_t action = data[0];
-    const uint8_t* fuzz_data = data + 1;
-    size_t fuzz_size = size - 1;
-
-    if (action % 4 == 0) {
-        // Fuzz findPredictedMediaLifeLeftPercent
-        char temp_path[] = "/tmp/estoraged_fuzz_XXXXXX";
-        int fd = mkstemp(temp_path);
-        if (fd == -1) return 0;
-        close(fd);
-
-        std::string dir_path = std::string(temp_path) + "_dir";
-        std::filesystem::create_directory(dir_path);
-        std::string file_path = dir_path + "/life_time";
-
-        std::ofstream out(file_path, std::ios::binary);
-        if (out) {
-            out.write(reinterpret_cast<const char*>(fuzz_data), fuzz_size);
-            out.close();
-            try {
-                (void)estoraged::util::findPredictedMediaLifeLeftPercent(dir_path);
-            } catch (...) {}
-        }
-
-        std::filesystem::remove_all(dir_path);
-        unlink(temp_path);
-    }
-    else if (action % 4 == 1) {
-        // Fuzz Pattern
-        if (fuzz_size < 8) return 0;
-        uint64_t drive_size = *reinterpret_cast<const uint64_t*>(fuzz_data) % (1024 * 1024); // cap at 1MB
-        fuzz_data += 8;
-        fuzz_size -= 8;
-
-        estoraged::Pattern pattern("/dev/null");
-        FuzzerFd fd(fuzz_data, fuzz_size);
-        try {
-            pattern.writePattern(drive_size, fd);
-        } catch (...) {}
-        
-        FuzzerFd fd2(fuzz_data, fuzz_size);
-        try {
-            pattern.verifyPattern(drive_size, fd2);
-        } catch (...) {}
-    }
-    else if (action % 4 == 2) {
-        // Fuzz Zero
-        if (fuzz_size < 8) return 0;
-        uint64_t drive_size = *reinterpret_cast<const uint64_t*>(fuzz_data) % (1024 * 1024); // cap at 1MB
-        fuzz_data += 8;
-        fuzz_size -= 8;
-
-        estoraged::Zero zero("/dev/null");
-        FuzzerFd fd(fuzz_data, fuzz_size);
-        try {
-            zero.writeZero(drive_size, fd);
-        } catch (...) {}
-
-        FuzzerFd fd2(fuzz_data, fuzz_size);
-        try {
-            zero.verifyZero(drive_size, fd2);
-        } catch (...) {}
-    }
-    else if (action % 4 == 3) {
-        // Fuzz CryptErase
-        if (fuzz_size < 4) return 0;
-        std::unique_ptr<StubCryptsetup> stub = std::make_unique<StubCryptsetup>();
-        stub->load_val = fuzz_data[0] % 2 == 0 ? 0 : -1;
-        stub->max_slots_val = (fuzz_data[1] % 10) - 1;
-        stub->destroy_val = fuzz_data[2] % 2 == 0 ? 0 : -1;
-        
-        uint8_t status_byte = fuzz_data[3] % 3;
-        if (status_byte == 0) stub->slot_status_val = CRYPT_SLOT_ACTIVE;
-        else if (status_byte == 1) stub->slot_status_val = CRYPT_SLOT_ACTIVE_LAST;
-        else stub->slot_status_val = CRYPT_SLOT_INACTIVE;
-
-        estoraged::CryptErase cryptErase("/dev/null", std::move(stub));
-        try {
-            cryptErase.doErase();
-        } catch (...) {}
-    }
-
+  if (size < 1) {
     return 0;
+  }
+
+  stdplus::fd::fuzzOpenConfig() = {};
+  estoraged_fuzz::stubState().reset();
+
+  FuzzedDataProvider fdp(data, size);
+  uint8_t action = fdp.ConsumeIntegralInRange<uint8_t>(0, 5);
+  switch (action) {
+    case 0:
+      fuzzUtil(fdp);
+      break;
+    case 1:
+      fuzzPattern(fdp);
+      break;
+    case 2:
+      fuzzZero(fdp);
+      break;
+    case 3:
+      fuzzCryptErase(fdp);
+      break;
+    case 4:
+      fuzzSanitize(fdp);
+      break;
+    case 5:
+      fuzzVerifyGeometry(fdp);
+      break;
+  }
+
+  return 0;
 }
