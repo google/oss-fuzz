@@ -1,7 +1,7 @@
 base_os_version: ubuntu-24-04
 homepage: "https://github.com/wasmerio/wasmer"
 language: rust
-main_repo: "https://github.com/wasmerio/wasmer"
+main_repo: "https://github.com/wasmerio/wasmer-engine"
 primary_contact: "martin@wasmer.io"
 auto_ccs:
   - syrus@wasmer.io

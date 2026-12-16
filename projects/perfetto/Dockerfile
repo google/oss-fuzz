@@ -18,7 +18,7 @@ FROM gcr.io/oss-fuzz-base/base-builder:ubuntu-24-04
 
 RUN apt-get update && apt-get -y install python-is-python3 curl
 
-RUN git clone --depth=1 https://android.googlesource.com/platform/external/perfetto/ $SRC/perfetto
+RUN git clone --depth=1 https://github.com/google/perfetto.git $SRC/perfetto
 
 RUN $SRC/perfetto/infra/oss-fuzz/init_container
 
