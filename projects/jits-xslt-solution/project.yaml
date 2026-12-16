@@ -1,0 +1,9 @@
+homepage: "https://github.com/Justinwold88/JITS-XSLT-Solution"
+language: rust
+primary_contact: "Justin.Wold88@gmail.com"
+auto_ccs: []
+main_repo: "https://github.com/Justinwold88/JITS-XSLT-Solution.git"
+fuzzing_engines:
+  - libfuzzer
+sanitizers:
+  - address
