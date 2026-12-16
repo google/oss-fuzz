@@ -15,6 +15,7 @@
 
 import os
 import shutil
+import stat
 import tempfile
 import unittest
 from unittest import mock
@@ -158,6 +159,20 @@ class IsReproducibleTest(fake_filesystem_unittest.TestCase):
       result = self.target.is_reproducible(self.testcase_path,
                                            self.fuzz_target_path, [])
       self.assertFalse(result)
+
+  @mock.patch('os.chmod')
+  def test_target_not_group_or_world_writable(self, mock_chmod, _):
+    """Tests that is_reproducible leaves the fuzz target executable by its
+    owner and writable by no one else."""
+    all_unrepro = [EXECUTE_SUCCESS_RESULT] * fuzz_target.REPRODUCE_ATTEMPTS
+    with mock.patch('clusterfuzz.fuzz.get_engine') as mock_get_engine:
+      mock_get_engine().reproduce.side_effect = all_unrepro
+      self.target.is_reproducible(self.testcase_path, self.fuzz_target_path, [])
+
+    mock_chmod.assert_called_once()
+    mode = mock_chmod.call_args[0][1]
+    self.assertFalse(mode & (stat.S_IWGRP | stat.S_IWOTH))
+    self.assertTrue(mode & stat.S_IXUSR)
 
 
 class IsCrashReportableTest(fake_filesystem_unittest.TestCase):
