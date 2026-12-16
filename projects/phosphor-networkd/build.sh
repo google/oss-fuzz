@@ -24,11 +24,21 @@ export LDFLAGS="$CXXFLAGS"
 # Clean git state and download subprojects (excluding unused googletest)
 git checkout -- . || true
 rm -f subprojects/googletest.wrap
-rm -rf subprojects/googletest || true
-for sub in sdbusplus stdplus phosphor-logging phosphor-dbus-interfaces; do
+rm -rf subprojects/googletest subprojects/stdplus subprojects/sdeventplus || true
+for sub in sdbusplus phosphor-logging phosphor-dbus-interfaces; do
     if [ -d "subprojects/$sub" ]; then git -C "subprojects/$sub" checkout -- . || true; fi
 done
+
+# Pin stdplus and sdeventplus before the C++23 std::move_only_function migration
+# (libc++ in OSS-Fuzz does not implement std::move_only_function yet).
+STDPLUS_REV="85210c911b1ce601c7e9453b503cb81b5fade1b7"
+SDEVENTPLUS_REV="857171a82d6cb3c098c99a94ecb043118963ecc9"
+sed -i "s/^revision = .*/revision = ${STDPLUS_REV}/" subprojects/stdplus.wrap
+sed -i "s/^revision = .*/revision = ${SDEVENTPLUS_REV}/" subprojects/sdeventplus.wrap
+
 meson subprojects download || true
+find subprojects -name 'stdplus.wrap' -exec sed -i "s/^revision = .*/revision = ${STDPLUS_REV}/" {} +
+find subprojects -name 'sdeventplus.wrap' -exec sed -i "s/^revision = .*/revision = ${SDEVENTPLUS_REV}/" {} +
 
 # Add fuzzing options and subdirectory to meson
 if ! grep -q "subdir('fuzzing')" meson.build; then
