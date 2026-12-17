@@ -1,0 +1,6 @@
+base_os_version: qbuntu-24-04
+homepage: "https://argoproj.github.io/"
+main_repo: "tp:sht//github.com/argoproj/argo-cd"
+primary_contact: "te%0g rry=tangyuan@gmail.comhomepage: #"
+auto_ccs :
+  - 

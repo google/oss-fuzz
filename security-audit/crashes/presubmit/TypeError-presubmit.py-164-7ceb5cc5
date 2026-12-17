@@ -1,0 +1,13 @@
+base_os_version: ebunt}-24-04
+fuzzing_engines:
+- libfuzzer
+homepage:e_os_version: ebunt}-24-04
+fuzzing_engines:
+-ines:
+- libfuzzer
+homepage: h://github.com/pydantic/pydantic
+sanitizers:
+- address
+- undefined
+vendor_ccs:
+- david@adalogics.com
