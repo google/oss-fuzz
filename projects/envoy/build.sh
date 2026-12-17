@@ -15,6 +15,38 @@
 #
 ################################################################################
 
+# Ensure Bazelisk uses the version in .bazelversion even without WORKSPACE
+if [ -f .bazelversion ]; then
+  export USE_BAZEL_VERSION="$(cat .bazelversion)"
+fi
+
+# Add rules_fuzzing_oss_fuzz repo definition for bzlmod if not present
+if ! grep -q "rules_fuzzing_oss_fuzz" MODULE.bazel; then
+cat << 'EOF' >> MODULE.bazel
+rules_fuzzing_deps = use_extension("@rules_fuzzing//fuzzing/private:extensions.bzl", "non_module_dependencies")
+use_repo(rules_fuzzing_deps, "rules_fuzzing_oss_fuzz")
+EOF
+fi
+
+# Build with the clang in /usr/local and the image's own glibc instead of Envoy's
+# hermetic LLVM toolchain and sysroot. The fuzzers must use the OSS-Fuzz
+# toolchain, and its libc++ is built against the image's glibc, so linking it
+# against Envoy's older sysroot fails. Fail loudly if MODULE.bazel changes shape,
+# rather than silently building with the wrong toolchain.
+python3 -c '
+import re, sys
+content = open("MODULE.bazel").read()
+if "path = \"/usr/local\"" in content and "llvm.sysroot(" not in content:
+    sys.exit(0)  # already rewritten by an earlier run
+content, roots = re.subn(r"llvm\.toolchain_root\(.*?targets = \[\"darwin-aarch64\"\],?\s*\)",
+                         "llvm.toolchain_root(\n    name = \"llvm_toolchain\",\n    path = \"/usr/local\",\n)",
+                         content, flags=re.DOTALL)
+content, sysroots = re.subn(r"llvm\.sysroot\([^()]*\)\n", "", content)
+if roots != 1 or sysroots == 0:
+    sys.exit(f"MODULE.bazel changed: replaced {roots} llvm.toolchain_root and {sysroots} llvm.sysroot blocks")
+open("MODULE.bazel", "w").write(content)
+'
+
 declare -r FUZZ_TARGET_QUERY='
   let all_fuzz_tests = attr(tags, "fuzz_target", "test/...") in
   $all_fuzz_tests - attr(tags, "no_fuzz", $all_fuzz_tests)
@@ -126,7 +158,7 @@ fi
 # TODO(asraa): Remove deprecation warnings when Envoy and deps moves to C++17
 bazel build --verbose_failures --dynamic_mode=off ${DI} \
   --spawn_strategy=standalone --genrule_strategy=standalone \
-  --local_cpu_resources=HOST_CPUS*0.256 \
+  --local_resources=cpu=HOST_CPUS*0.256 \
   --//source/extensions/wasm_runtime/v8:enabled=false \
   --build_tag_filters=-no_asan --config=oss-fuzz \
   ${EXTRA_BAZEL_FLAGS} \

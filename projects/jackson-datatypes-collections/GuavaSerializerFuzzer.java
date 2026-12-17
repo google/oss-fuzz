@@ -38,6 +38,7 @@ import com.google.common.net.HostAndPort;
 import com.google.common.net.InternetDomainName;
 import com.google.common.primitives.Bytes;
 import java.io.IOException;
+import java.util.Arrays;
 
 /** This fuzzer targets the serialization methods of Guava objects */
 public class GuavaSerializerFuzzer {
@@ -73,13 +74,25 @@ public class GuavaSerializerFuzzer {
           mapper.writeValueAsString(fluentIterable);
           break;
         case 3:
-          HashCode hashCode = HashCode.fromString(data.consumeRemainingAsString());
+          HashCode hashCode;
+          try {
+            hashCode = HashCode.fromString(data.consumeRemainingAsString());
+          } catch (IllegalArgumentException e) {
+            // Not an even-length hex string
+            return;
+          }
           mapper.writeValueAsString(hashCode);
           break;
         case 4:
-          HostAndPort hostAndPort =
-              HostAndPort.fromParts(
-                  data.consumeString(data.remainingBytes()), data.consumeInt(1, 65536));
+          HostAndPort hostAndPort;
+          try {
+            hostAndPort =
+                HostAndPort.fromParts(
+                    data.consumeString(data.remainingBytes()), data.consumeInt(1, 65535));
+          } catch (IllegalArgumentException e) {
+            // The host part is not a valid host
+            return;
+          }
           mapper.writeValueAsString(hostAndPort);
           break;
         case 5:
@@ -91,9 +104,11 @@ public class GuavaSerializerFuzzer {
               .writeValueAsString(multimap);
           break;
         case 6:
-          InternetDomainName internetDomainName =
-              InternetDomainName.from(data.consumeRemainingAsString());
-          mapper.writeValueAsString(internetDomainName);
+          String domainName = data.consumeRemainingAsString();
+          if (!InternetDomainName.isValid(domainName)) {
+            return;
+          }
+          mapper.writeValueAsString(InternetDomainName.from(domainName));
           break;
         case 7:
           ImmutableTable.Builder<Integer, String, String> immutableTableBuilder =
@@ -112,21 +127,21 @@ public class GuavaSerializerFuzzer {
           break;
         case 9:
           RangeSet<Integer> rangeSet = TreeRangeSet.create();
-          rangeSet.add(Range.closedOpen(data.consumeInt(), data.consumeInt()));
-          rangeSet.add(Range.openClosed(data.consumeInt(), data.consumeInt()));
+          rangeSet.add(consumeClosedOpen(data));
+          rangeSet.add(consumeOpenClosed(data));
           rangeSet.add(Range.all());
           mapper.writeValueAsString(rangeSet);
           break;
         case 10:
+          // The builder rejects empty and overlapping ranges; unionOf() merges them.
           ImmutableRangeSet<Integer> immutableRangeSet =
-              ImmutableRangeSet.<Integer>builder()
-                  .add(Range.closedOpen(data.consumeInt(), data.consumeInt()))
-                  .add(Range.openClosed(data.consumeInt(), data.consumeInt()))
-                  .add(Range.all())
-                  .build();
+              ImmutableRangeSet.unionOf(
+                  Arrays.asList(consumeClosedOpen(data), consumeOpenClosed(data)));
           mapper.writeValueAsString(immutableRangeSet);
+          break;
         case 11:
           mapper.writeValueAsString(Bytes.asList(data.consumeRemainingAsBytes()).iterator());
+          break;
         case 12:
           ArrayListMultimap<String, Object> arrayListMultimap = ArrayListMultimap.create();
           arrayListMultimap.put(
@@ -137,6 +152,19 @@ public class GuavaSerializerFuzzer {
     } catch (JacksonException e) {
       // Known exception
     }
+  }
+
+  // Range.closedOpen() and Range.openClosed() throw if the lower bound is above the upper one.
+  private static Range<Integer> consumeClosedOpen(FuzzedDataProvider data) {
+    int a = data.consumeInt();
+    int b = data.consumeInt();
+    return Range.closedOpen(Math.min(a, b), Math.max(a, b));
+  }
+
+  private static Range<Integer> consumeOpenClosed(FuzzedDataProvider data) {
+    int a = data.consumeInt();
+    int b = data.consumeInt();
+    return Range.openClosed(Math.min(a, b), Math.max(a, b));
   }
 
   private static class ArrayListMultimapContainer {

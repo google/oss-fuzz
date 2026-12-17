@@ -14,27 +14,23 @@
 #
 ################################################################################
 
-FROM gcr.io/oss-fuzz-base/base-builder-go
+FROM gcr.io/oss-fuzz-base/base-builder-go:ubuntu-24-04
 
 ENV GOPATH="${GOPATH:-/root/go}"
 ENV ORG_ROOT="${GOPATH}/src/github.com/go-git"
 
 RUN mkdir -p "${ORG_ROOT}"
 
-# The fuzzed components are scattered around multiple repositories.
-# Here we clone all of them and cache their go dependencies.
-# The build process happens as build.sh iterate over each one of them.
-ARG REPOSITORIES="go-git go-billy"
+# The fuzzed components are scattered around multiple repositories, some of
+# which hold several Go modules. Here we clone all of them and cache the
+# dependencies of every module. build.sh then builds the fuzzers of each one.
+ARG REPOSITORIES="go-git go-billy reftable x gcfg go-xdiff"
 RUN for repo in ${REPOSITORIES}; do \
-    git clone --depth 1 "https://github.com/go-git/${repo}" "${ORG_ROOT}/${repo}"; \
-    cd "${ORG_ROOT}/${repo}"; \
-    go mod download; \
-    cd -; \
+    git clone --depth 1 "https://github.com/go-git/${repo}" "${ORG_ROOT}/${repo}" || exit 1; \
+    for mod in $(find "${ORG_ROOT}/${repo}" -name go.mod -not -path '*/testdata/*'); do \
+        (cd "$(dirname "${mod}")" && go mod download) || exit 1; \
+    done; \
     done
-
-# Install go imports as the import section needs to reflect some of the changes
-# made by build.sh.
-RUN go install golang.org/x/tools/cmd/goimports@latest
 
 COPY build.sh $SRC/
 WORKDIR $SRC

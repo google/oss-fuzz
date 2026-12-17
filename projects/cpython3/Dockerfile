@@ -13,13 +13,18 @@
 # limitations under the License.
 #
 ################################################################################
-FROM gcr.io/oss-fuzz-base/base-builder
+FROM gcr.io/oss-fuzz-base/base-builder:ubuntu-24-04
 
 RUN apt-get update && \
     apt-get install -y build-essential libncursesw5-dev \
 	libreadline-dev libssl-dev libgdbm-dev \
 	libc6-dev libsqlite3-dev tk-dev libbz2-dev \
-	zlib1g-dev libffi-dev
+	libffi-dev autoconf automake autopoint libtool
+
+# zlib and liblzma are built from source with sanitizer instrumentation
+# in build.sh
+RUN git clone --depth 1 -b master https://github.com/madler/zlib.git zlib
+RUN git clone --depth 1 https://github.com/tukaani-project/xz.git xz
 
 RUN git clone https://github.com/python/cpython.git cpython3
 WORKDIR cpython3

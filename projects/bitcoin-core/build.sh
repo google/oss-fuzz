@@ -15,6 +15,8 @@
 #
 ################################################################################
 
+set -o errexit -o nounset
+
 # Print date to embed it into build logs
 date
 
@@ -39,11 +41,10 @@ export CPPFLAGS="-D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_DEBUG -DBOOST_M
 (
   cd depends
   sed -i --regexp-extended '/.*rm -rf .*extract_dir.*/d' ./funcs.mk  # Keep extracted source
-  # Disable IPC until a fuzz test actually needs it
-  # At that point, as workaround can be added to remove capnps
-  # internal oss-fuzz detection: https://github.com/google/oss-fuzz/pull/14203#issuecomment-3461008642
+  # Prevent Cap'n Proto from building its own OSS-Fuzz target.
+  unset LIB_FUZZING_ENGINE
   make HOST=$BUILD_TRIPLET DEBUG=1 NO_QT=1 NO_ZMQ=1 NO_USDT=1 \
-       NO_IPC=1 \
+       build_CC=clang build_CXX=clang++ \
        AR=llvm-ar NM=llvm-nm RANLIB=llvm-ranlib STRIP=llvm-strip \
        -j$(nproc)
 )
@@ -56,7 +57,7 @@ sed -i "s|PROVIDE_FUZZ_MAIN_FUNCTION|NEVER_PROVIDE_MAIN_FOR_OSS_FUZZ|g" "./src/t
 # * -DBUILD_FOR_FUZZING=ON, see https://github.com/bitcoin/bitcoin/blob/master/doc/fuzzing.md
 # * --toolchain, see https://github.com/bitcoin/bitcoin/blob/master/depends/README.md
 EXTRA_BUILD_OPTIONS=
-if [ "$SANITIZER" = "memory" ]; then
+if [ "${SANITIZER:-}" = "memory" ]; then
   # _FORTIFY_SOURCE is not compatible with MSAN.
   EXTRA_BUILD_OPTIONS="-DAPPEND_CPPFLAGS='-U_FORTIFY_SOURCE'"
 fi

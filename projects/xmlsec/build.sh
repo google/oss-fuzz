@@ -54,9 +54,14 @@ autoreconf -vfi
 export CFLAGS="$CFLAGS -I$XMLSEC_DEPS_PATH/include"
 export CXXFLAGS="$CXXFLAGS -I$XMLSEC_DEPS_PATH/include"
 
+# Upstream --enable-hardening (default since 2026-09-30) appends
+# -fcf-protection=full. afl-clang-fast then emits LLVM bitcode instead of
+# ELF, and the shared link fails with "file format not recognized".
+# Hardening is not useful under the fuzzing sanitizers; disable it.
 ./configure \
   --enable-static-linking \
   --enable-development \
+  --disable-hardening \
   --with-libxml="$XMLSEC_DEPS_PATH" \
   --with-libxslt="$XMLSEC_DEPS_PATH"
 make -j$(nproc) clean
@@ -76,6 +81,24 @@ done
 cp $SRC/xmlsec/apps/oss-fuzz/config/*.options $OUT/
 wget -O $OUT/xml.dict https://raw.githubusercontent.com/mirrorer/afl/master/dictionaries/xml.dict
 
+# Seed corpus for the keyvalue fuzzer
+if ls $SRC/xmlsec/apps/oss-fuzz/corpus/xmlsec_keyvalue/*.seed >/dev/null 2>&1; then
+    zip -j $OUT/xmlsec_keyvalue_fuzzer_seed_corpus.zip \
+        $SRC/xmlsec/apps/oss-fuzz/corpus/xmlsec_keyvalue/*.seed
+fi
+if [ -f $SRC/xmlsec/apps/oss-fuzz/config/xmlsec_keyvalue_fuzzer.dict ]; then
+    cp $SRC/xmlsec/apps/oss-fuzz/config/xmlsec_keyvalue_fuzzer.dict $OUT/
+fi
+
+# Seed corpus for the x509 CRL fuzzer
+if ls $SRC/xmlsec/apps/oss-fuzz/corpus/xmlsec_x509crl/*.seed >/dev/null 2>&1; then
+    zip -j $OUT/xmlsec_x509crl_fuzzer_seed_corpus.zip \
+        $SRC/xmlsec/apps/oss-fuzz/corpus/xmlsec_x509crl/*.seed
+fi
+if [ -f $SRC/xmlsec/apps/oss-fuzz/config/xmlsec_x509crl_fuzzer.dict ]; then
+    cp $SRC/xmlsec/apps/oss-fuzz/config/xmlsec_x509crl_fuzzer.dict $OUT/
+fi
+
 # Seed corpus for the DSig verification fuzzer
 zip -j $OUT/xmlsec_dsig_verify_fuzzer_seed_corpus.zip \
     $SRC/xmlsec/tests/phaos-xmldsig-three/signature*.xml \
@@ -93,6 +116,20 @@ zip -j $OUT/xmlsec_keyinfo_fuzzer_seed_corpus.zip \
     $SRC/xmlsec/tests/phaos-xmldsig-three/signature-rsa-*x509-data-crl.xml \
     $SRC/xmlsec/tests/merlin-xmlenc-five/encrypt-*.xml \
     2>/dev/null || true
+
+# Seed corpus for the XML Encryption fuzzer: encrypted documents covering the
+# cipher, key wrap, RSA key transport and key agreement variants. Each name is
+# prefixed with its test directory because zip -j refuses a repeated name and
+# more than one of these directories holds a keys.xml.
+enc_corpus="$WORK/enc_corpus"
+rm -rf "$enc_corpus"
+mkdir -p "$enc_corpus"
+for d in merlin-xmlenc-five 01-phaos-xmlenc-3 aleksey-xmlenc-01; do
+    for f in $SRC/xmlsec/tests/$d/*.xml; do
+        [ -f "$f" ] && cp "$f" "$enc_corpus/$d-$(basename $f)"
+    done
+done
+zip -j $OUT/xmlsec_enc_fuzzer_seed_corpus.zip "$enc_corpus"/* 2>/dev/null || true
 
 # Seed corpus for the key loader fuzzer with specific format
 keyload_corpus="$WORK/keyload_corpus"

@@ -17,188 +17,97 @@
 
 cd $SRC/phosphor-host-ipmid
 
-# Apply fuzz patch (adds fuzz_engine option to meson.options)
-git apply --ignore-space-change --ignore-whitespace $SRC/fuzz-patch.diff
-
 # Upstream uses std::from_chars in include/ipmid/utils.hpp without including
-# <charconv>. This compiles under libstdc++ (transitive include) but fails
-# under libc++ (used for fuzzing) with "no member named 'from_chars'".
-# Inject the missing include. (Upstream bug — should add #include <charconv>.)
+# <charconv>, which fails under libc++.
 if ! grep -q '#include <charconv>' include/ipmid/utils.hpp; then
     sed -i '/#include <chrono>/i #include <charconv>' include/ipmid/utils.hpp
 fi
 
-# Disable transport/serialbridge build (needs systemd pkg-config we don't have)
-sed -i "s|subdir('transport/serialbridge')|# subdir('transport/serialbridge')|" meson.build
-
-# Copy fuzzer source files and logging stub into the test directory
-cp $SRC/fuzz_*.cpp $SRC/lg2_stub.cpp test/
-
-# Append fuzz target definitions to test/meson.build
-cat >> test/meson.build << 'MESON_EOF'
-
-# Header-only versions of deps for fuzz targets.
-# Using partial_dependency() strips link libraries so we do NOT link against
-# phosphor-dbus-interfaces (whose static constructors crash at startup with
-# std::bad_array_new_length due to static-init-order fiasco under libc++).
-# lg2_stub.cpp provides a no-op lg2::details::do_log() to satisfy the linker.
-phosphor_logging_headers = phosphor_logging_dep.partial_dependency(
-    compile_args: true, includes: true)
-sdbusplus_headers = sdbusplus_dep.partial_dependency(
-    compile_args: true, includes: true)
-
-# Fuzz targets
-executable(
-    'fuzz_payload_unpack',
-    ['fuzz_payload_unpack.cpp', 'lg2_stub.cpp'],
-    include_directories: root_inc,
-    implicit_include_directories: false,
-    dependencies: [
-        boost,
-        crypto,
-        phosphor_logging_headers,
-        sdbusplus_headers,
-        libsystemd_dep,
-    ],
-    link_args: get_option('fuzz_engine').split(),
-    install: true,
+COMMON_FLAGS=(
+    -std=c++23
+    -DFMT_HEADER_ONLY
+    -DBOOST_ERROR_CODE_HEADER_ONLY
+    -DBOOST_SYSTEM_NO_DEPRECATED
+    -DBOOST_COROUTINES_NO_DEPRECATION_WARNING
+    -DBOOST_ASIO_DISABLE_THREADS
+    -DBOOST_ALL_NO_LIB
+    -Wno-error
+    -Wno-missing-field-initializers
+    -Wno-non-virtual-dtor
+    -I$SRC/phosphor-host-ipmid
+    -I$SRC/phosphor-host-ipmid/include
+    -I$SRC/phosphor-host-ipmid/user_channel
+    -I/usr/local/include
 )
 
-executable(
-    'fuzz_fru_area',
-    ['fuzz_fru_area.cpp', '../ipmi_fru_info_area.cpp', 'lg2_stub.cpp'],
-    include_directories: root_inc,
-    implicit_include_directories: false,
-    dependencies: [phosphor_logging_headers],
-    link_args: get_option('fuzz_engine').split(),
-    install: true,
-)
+OBJ_DIR=$WORK/ipmid_objs
+mkdir -p "$OBJ_DIR"
 
-# Compile sensorutils.cpp directly (instead of using sensorutils_dep which
-# transitively links phosphor-dbus-interfaces via phosphor_logging_dep).
-executable(
-    'fuzz_sensor_utils',
-    ['fuzz_sensor_utils.cpp', '../dbus-sdr/sensorutils.cpp', 'lg2_stub.cpp'],
-    include_directories: root_inc,
-    implicit_include_directories: false,
-    dependencies: [phosphor_logging_headers],
-    link_args: get_option('fuzz_engine').split(),
-    install: true,
-)
-MESON_EOF
+compile_obj() {
+    local src="$1"
+    local name="$2"
+    $CXX $CXXFLAGS "${COMMON_FLAGS[@]}" -c "$src" -o "$OBJ_DIR/${name}.o"
+}
 
-# Remove boost wrap — we use system boost (libboost-all-dev), not the cmake subproject.
-# meson subprojects download fails on boost.wrap since it has no meson.build.
-rm -f subprojects/boost.wrap
-rm -rf subprojects/boost-*
+# Shared no-op lg2 logger stub (avoids phosphor-dbus-interfaces static init).
+compile_obj "$SRC/lg2_stub.cpp" "lg2_stub"
 
-# Download meson subprojects (sdbusplus, phosphor-logging, etc.)
-meson subprojects download
+# Upstream translation units under test.
+compile_obj "$SRC/phosphor-host-ipmid/ipmi_fru_info_area.cpp" "ipmi_fru_info_area"
+compile_obj "$SRC/phosphor-host-ipmid/dbus-sdr/sensorutils.cpp" "sensorutils"
+compile_obj "$SRC/phosphor-host-ipmid/libipmid/entity_map_json.cpp" "entity_map_json"
+compile_obj "$SRC/phosphor-host-ipmid/sys_info_param.cpp" "sys_info_param"
+compile_obj "$SRC/phosphor-host-ipmid/user_channel/cipher_mgmt.cpp" "cipher_mgmt"
+compile_obj "$SRC/phosphor-host-ipmid/transport/serialbridge/serialcmd.cpp" "serialcmd"
 
-# stdplus is not in the wrap files but is a required dependency.
-# Clone it and create a proper wrap file so meson can resolve it for all subprojects.
-git clone --depth 1 https://github.com/openbmc/stdplus subprojects/stdplus
-cat > subprojects/stdplus.wrap << 'WRAPEOF'
-[wrap-git]
-url = https://github.com/openbmc/stdplus.git
-revision = HEAD
+# 1. Existing target: IPMI message Payload pack/unpack + Handler/Filter dispatch.
+$CXX $CXXFLAGS "${COMMON_FLAGS[@]}" \
+    "$SRC/fuzz_payload_unpack.cpp" \
+    "$OBJ_DIR/lg2_stub.o" \
+    -o "$OUT/fuzz_payload_unpack" \
+    -lcrypto $LIB_FUZZING_ENGINE
 
-[provide]
-stdplus = stdplus_dep
-WRAPEOF
+# 2. Existing target: FRU inventory info area builder.
+$CXX $CXXFLAGS "${COMMON_FLAGS[@]}" \
+    "$SRC/fuzz_fru_area.cpp" \
+    "$OBJ_DIR/ipmi_fru_info_area.o" \
+    "$OBJ_DIR/lg2_stub.o" \
+    -o "$OUT/fuzz_fru_area" \
+    $LIB_FUZZING_ENGINE
 
-# Remove system gtest/gmock to force using the subproject (built with libc++)
-apt-get remove -y libgtest-dev libgmock-dev googletest google-mock || true
-rm -rf /usr/src/googletest /usr/src/gtest /usr/src/gmock
+# 3. Existing target: IPMI SDR sensor attribute & value scaling.
+$CXX $CXXFLAGS "${COMMON_FLAGS[@]}" \
+    "$SRC/fuzz_sensor_utils.cpp" \
+    "$OBJ_DIR/sensorutils.o" \
+    "$OBJ_DIR/lg2_stub.o" \
+    -o "$OUT/fuzz_sensor_utils" \
+    $LIB_FUZZING_ENGINE
 
-# Clone googletest as a subproject (remove any partial download from stdplus first)
-rm -rf subprojects/googletest
-git clone https://github.com/google/googletest.git --branch v1.15.2 subprojects/googletest
+# 4. New target: Serial bridge IPMI packet framing, unescaping, and checksums.
+$CXX $CXXFLAGS "${COMMON_FLAGS[@]}" \
+    "$SRC/fuzz_serialbridge.cpp" \
+    "$OBJ_DIR/serialcmd.o" \
+    "$OBJ_DIR/lg2_stub.o" \
+    -o "$OUT/fuzz_serialbridge" \
+    -lsystemd $LIB_FUZZING_ENGINE
 
-# Force googletest to build statically
-find subprojects/googletest -name CMakeLists.txt -exec sed -i '1i set(BUILD_SHARED_LIBS OFF CACHE BOOL "Force static" FORCE)' {} +
+# 5. New target: Entity map JSON parser & SysInfoParamStore.
+$CXX $CXXFLAGS "${COMMON_FLAGS[@]}" \
+    "$SRC/fuzz_entity_map.cpp" \
+    "$OBJ_DIR/entity_map_json.o" \
+    "$OBJ_DIR/sys_info_param.o" \
+    "$OBJ_DIR/lg2_stub.o" \
+    -o "$OUT/fuzz_entity_map" \
+    $LIB_FUZZING_ENGINE
 
-# Configure meson
-rm -rf build
-meson setup build \
-    -Dtests=enabled \
-    -Dsoftoff=disabled \
-    -Dipmi-whitelist=disabled \
-    -Dlibuserlayer=disabled \
-    -Ddefault_library=static \
-    -Dfuzz_engine="$LIB_FUZZING_ENGINE" \
-    -Dcpp_args="-stdlib=libc++ -Wno-error $CXXFLAGS" \
-    -Dc_args="$CFLAGS" \
-    -Dcpp_link_args="${LDFLAGS:-$CXXFLAGS}"
+# 6. New target: RMCP+ Cipher suite privilege JSON loader & management.
+$CXX $CXXFLAGS "${COMMON_FLAGS[@]}" \
+    "$SRC/fuzz_cipher_mgmt.cpp" \
+    "$OBJ_DIR/cipher_mgmt.o" \
+    "$OBJ_DIR/lg2_stub.o" \
+    -o "$OUT/fuzz_cipher_mgmt" \
+    $LIB_FUZZING_ENGINE
 
-# ============================================================
-# libc++ compatibility patches for subproject headers
-# ============================================================
-
-# stdplus patches (same fixes as bios-bmc-smm-error-logger)
-if [ -f subprojects/stdplus/include/stdplus/function_view.hpp ]; then
-    sed -i '1i#include <cstddef>\n#include <concepts>\n#include <type_traits>\n#include <memory>' \
-        subprojects/stdplus/include/stdplus/function_view.hpp
-fi
-if [ -f subprojects/stdplus/include/stdplus/debug/lifetime.hpp ]; then
-    sed -i '1i#include <cstddef>' \
-        subprojects/stdplus/include/stdplus/debug/lifetime.hpp
-fi
-if [ -f subprojects/stdplus/include/stdplus/hash.hpp ]; then
-    sed -i '1i#include <functional>' subprojects/stdplus/include/stdplus/hash.hpp
-    sed -i '/^namespace std$/,/}/ { /template <class Key>/d; /struct hash;/d; }' \
-        subprojects/stdplus/include/stdplus/hash.hpp
-fi
-if [ -f subprojects/stdplus/include/stdplus/net/addr/ip.hpp ]; then
-    sed -i '1i#include <format>' subprojects/stdplus/include/stdplus/net/addr/ip.hpp
-    sed -i '/template <typename T, typename CharT>/d' subprojects/stdplus/include/stdplus/net/addr/ip.hpp
-    sed -i '/struct formatter;/d' subprojects/stdplus/include/stdplus/net/addr/ip.hpp
-fi
-if [ -f subprojects/stdplus/include/stdplus/net/addr/subnet.hpp ]; then
-    sed -i '1i#include <format>' subprojects/stdplus/include/stdplus/net/addr/subnet.hpp
-    sed -i '/template <typename T, typename CharT>/d' subprojects/stdplus/include/stdplus/net/addr/subnet.hpp
-    sed -i '/struct formatter;/d' subprojects/stdplus/include/stdplus/net/addr/subnet.hpp
-fi
-if [ -f subprojects/stdplus/include/stdplus/str/cat.hpp ]; then
-    sed -i '1i#include <algorithm>' subprojects/stdplus/include/stdplus/str/cat.hpp
-fi
-if [ -f subprojects/stdplus/include/stdplus/net/addr/ether.hpp ]; then
-    sed -i '1i#include <format>' subprojects/stdplus/include/stdplus/net/addr/ether.hpp
-    sed -i '/template <typename T, typename CharT>/d' subprojects/stdplus/include/stdplus/net/addr/ether.hpp
-    sed -i '/struct formatter;/d' subprojects/stdplus/include/stdplus/net/addr/ether.hpp
-fi
-if [ -f subprojects/stdplus/include/stdplus/numeric/endian.hpp ]; then
-    sed -i '1i#include <format>' subprojects/stdplus/include/stdplus/numeric/endian.hpp
-    sed -i '/template <typename T, typename CharT>/d' subprojects/stdplus/include/stdplus/numeric/endian.hpp
-    sed -i '/struct formatter;/d' subprojects/stdplus/include/stdplus/numeric/endian.hpp
-fi
-
-# sdbusplus patch: std::move_only_function not available in older libc++
-if [ -f subprojects/sdbusplus/include/sdbusplus/asio/connection.hpp ]; then
-    sed -i 's/std::move_only_function/std::function/g' \
-        subprojects/sdbusplus/include/sdbusplus/asio/connection.hpp
-fi
-
-# sdbusplus patch: close() needs unistd.h with some libc++ versions
-if [ -f subprojects/sdbusplus/include/sdbusplus/event.hpp ]; then
-    grep -q '#include <unistd.h>' subprojects/sdbusplus/include/sdbusplus/event.hpp || \
-        sed -i '1i#include <unistd.h>' subprojects/sdbusplus/include/sdbusplus/event.hpp
-fi
-
-# stdexec patch: std::launder needs <new> with libc++
-if [ -d subprojects/stdexec ]; then
-    find subprojects/stdexec -name '__utility.hpp' -exec \
-        sed -i '1i#include <new>' {} +
-fi
-
-# boost container_hash: std::unary_function removed in C++17 with libc++
-find /usr/include/boost -name hash.hpp -path '*/container_hash/*' -exec \
-    sed -i 's/struct hash_base : std::unary_function<T, std::size_t>/struct hash_base/' {} + 2>/dev/null || true
-
-# Build everything
-ninja -C build -v -j$(($(nproc) / 4))
-
-# Copy fuzzers and seed corpora to $OUT
-cp build/test/fuzz_payload_unpack $OUT/
-cp build/test/fuzz_fru_area $OUT/
-cp build/test/fuzz_sensor_utils $OUT/
+# Generate deterministic seed corpora and copy dictionaries.
+python3 "$SRC/generate_seeds.py" "$OUT"
+cp "$SRC/"*.dict "$OUT/"
