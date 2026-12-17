@@ -16,7 +16,7 @@
 
 FROM gcr.io/oss-fuzz-base/base-builder:ubuntu-24-04
 # enable source repos
-RUN sed -i -e '/^#\s*deb-src.*\smain\s\+restricted/s/^#//' /etc/apt/sources.list
+RUN sed -i 's/^Types: deb[[:space:]]*$/Types: deb deb-src/' /etc/apt/sources.list.d/ubuntu.sources
 #build requirements
 RUN apt-get update && apt-get build-dep -y libreoffice && \
     apt-get install -y lockfile-progs wget yasm locales && \
