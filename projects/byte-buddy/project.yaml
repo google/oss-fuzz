@@ -1,0 +1,8 @@
+homepage: "https://bytebuddy.net"
+language: jvm
+main_repo: "https://github.com/raphw/byte-buddy"
+primary_contact: "rafael.wth@gmail.com"
+fuzzing_engines:
+  - libfuzzer
+sanitizers:
+  - address
