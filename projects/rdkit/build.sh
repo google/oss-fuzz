@@ -77,6 +77,42 @@ cd ..
 find . -type f -name '*_fuzzer' -exec cp -v '{}' $OUT ';'
 find . -type f -name '*_fuzzer.dict' -exec cp -v '{}' $OUT ';'
 #find . -type f -name '*_fuzzer.options' -exec cp -v '{}' $OUT ';'
+
+# Seed corpora for the agent-added fuzz targets, kept generic so new targets
+# need no build.sh edits:
+# 1. Any fuzzer shipping committed seeds in Code/Fuzz/<name>_fuzzer_seeds/ is
+#    packaged to the OSS-Fuzz convention <name>_fuzzer_seed_corpus.zip.
+for seeds_dir in "$SRC"/rdkit/Code/Fuzz/*_fuzzer_seeds; do
+    [ -d "$seeds_dir" ] || continue
+    fuzzer="$(basename "$seeds_dir")"
+    fuzzer="${fuzzer%_seeds}"
+    zip -jq "$OUT/${fuzzer}_seed_corpus.zip" "$seeds_dir"/* 2>/dev/null || true
+done
+
+# 2. Curated upstream fixture files appended to a fuzzer's corpus, table
+#    driven: "<fuzzer>|<data dir>|<comma-separated extensions>". Only regular
+#    files at the top level of the data dir, capped at 64k each.
+while IFS='|' read -r seed_fuzzer seed_data_dir seed_exts; do
+    [ -n "$seed_fuzzer" ] || continue
+    find_args=()
+    seed_first=1
+    IFS=',' read -ra seed_ext_list <<< "$seed_exts"
+    for seed_ext in "${seed_ext_list[@]}"; do
+        if [ "$seed_first" -eq 1 ]; then
+            find_args+=( -name "*.${seed_ext}" )
+            seed_first=0
+        else
+            find_args+=( -o -name "*.${seed_ext}" )
+        fi
+    done
+    zip -jq "$OUT/${seed_fuzzer}_seed_corpus.zip" \
+        $(find "$seed_data_dir" -maxdepth 1 -type f -size -64k \
+           "${find_args[@]}") 2>/dev/null || true
+done <<AGENT_SEED_DATA
+file_parsers_matrix_fuzzer|$SRC/rdkit/Code/GraphMol/FileParsers/test_data|mol2,pdb,mae,png,xyz,tpl,tdt,cdxml,smi
+reactions_fuzzer|$SRC/rdkit/Code/GraphMol/ChemReactions/testData|rxn
+AGENT_SEED_DATA
+
 corpora=$(find . -type d -name "*_fuzzer")
 for corpus in $corpora; do
 	corpus_basename=$(basename $corpus)
