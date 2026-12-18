@@ -8,6 +8,7 @@ auto_ccs:
   - "security@aptoslabs.com"
   - "marco.ilardi@aptoslabs.com"
   - "george@aptoslabs.com"
+  - "harryp@aptoslabs.com"
 sanitizers:
   - address
 fuzzing_engines:
