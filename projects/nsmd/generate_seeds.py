@@ -30,7 +30,7 @@ MODULE_SPECS = {
     'nsm_device_configuration_fuzzer': (5, 41),
     'nsm_diagnostics_fuzzer': (4, 33),
     'nsm_firmware_utils_fuzzer': (6, 49),
-    'nsm_network_ports_fuzzer': (1, 51),
+    'nsm_network_ports_fuzzer': (1, 54),
     'nsm_pci_links_fuzzer': (2, 31),
     'nsm_platform_environmental_fuzzer': (3, 125),
     'nsm_powersmoothing_v2_fuzzer': (3, 28),
@@ -183,7 +183,7 @@ def build_fpga_seeds() -> list[bytes]:
 
 def make_agg_sample(tag: int, data: bytes, valid: int = 1) -> bytes:
   # struct nsm_aggregate_resp_sample: tag, valid:1|length:3|rsvd:3|len_enc:1
-  pow2 = {1: 0, 2: 1, 4: 2, 8: 3}[len(data)]
+  pow2 = {1: 0, 2: 1, 4: 2, 8: 3, 16: 4, 32: 5, 64: 6}[len(data)]
   flags = (valid & 1) | ((pow2 & 7) << 1)
   return struct.pack('<BB', tag, flags) + data
 
@@ -307,10 +307,14 @@ def build_extra_module_seeds() -> dict[str, list[bytes]]:
                     struct.pack('<BBHH', 0x82, 0, 0, len(body)) + body)
   extra['nsm_device_configuration_fuzzer'] = dc_seeds
 
-  # Network ports: get/set power profile req/resp
+  # Network ports: query port telemetry caps, power profile & module inventory
   np_seeds = []
   req_v1_np = make_hdr(0x80, 9, 1)
   resp_v1_np = make_hdr(0x00, 9, 1)
+  np_seeds.append(bytes([42]) + req_v1_np + struct.pack('<BB', 0x15, 0))
+  caps_body = struct.pack('<BB32s2s', 9, 16, b'\x02\x02' + b'\x00' * 30, b'\x00\x00')
+  np_seeds.append(bytes([43]) + resp_v1_np +
+                  struct.pack('<BBHH', 0x15, 0, 0, len(caps_body)) + caps_body)
   np_seeds.append(bytes([47]) + req_v1_np + struct.pack('<BB', 0x0D, 0))
   entry0 = struct.pack('<B20s', 0, b'default')
   entry1 = struct.pack('<B20s', 1, b'max-perf')
@@ -321,6 +325,25 @@ def build_extra_module_seeds() -> dict[str, list[bytes]]:
   np_seeds.append(bytes([49]) + req_v1_np + struct.pack('<BBB', 0x0C, 1, 1))
   np_seeds.append(bytes([50]) + resp_v1_np +
                   struct.pack('<BBHH', 0x0C, 0, 0, 0))
+  # Module inventory (0x18): 2-byte and 4-byte req, full & empty agg resp, text
+  np_seeds.append(bytes([51]) + req_v1_np + struct.pack('<BBH', 0x18, 2, 1))
+  np_seeds.append(bytes([51]) + req_v1_np + struct.pack('<BBHH', 0x18, 4, 1, 0))
+  mod_records = b''.join([
+      make_agg_sample(0, b'SN1234567890    '),
+      make_agg_sample(1, b'NVIDIA          '),
+      make_agg_sample(2, b'MMA4Z00-NS      '),
+      make_agg_sample(3, struct.pack('<B', 8)),
+      make_agg_sample(4, b'20261218'),
+      make_agg_sample(5, struct.pack('<I', 0x01020304)),
+      make_agg_sample(6, b'A1  '),
+      make_agg_sample(7, struct.pack('<B', 2)),
+      make_agg_sample(0xFF, struct.pack('<Q', 0)),
+  ])
+  np_seeds.append(bytes([52]) + resp_v1_np + struct.pack('<BBH', 0x18, 0, 9) +
+                  mod_records)
+  np_seeds.append(bytes([52]) + resp_v1_np + struct.pack('<BBH', 0x18, 0, 0))
+  np_seeds.append(bytes([53, 1, 32, 0]) + b' \x00NVI\x01\xffDIA  \x00')
+  np_seeds.append(bytes([53, 0, 4, 0xFF]) + b'NVIDIA          ')
   extra['nsm_network_ports_fuzzer'] = np_seeds
 
   # Platform environmental: get pstate req/resp + enforced power limit event
