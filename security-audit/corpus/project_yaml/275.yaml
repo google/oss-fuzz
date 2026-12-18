@@ -1,0 +1,9 @@
+base_os_version: ubuntu-24-04
+homepage: "https://github.com/osiegmar/FastCSV"
+language: jvm
+primary_contact: "oliver@siegmar.de"
+fuzzing_engines:
+  - libfuzzer
+sanitizers:
+  - address
+main_repo: "https://github.com/osiegmar/FastCSV.git"

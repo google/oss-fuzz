@@ -1,0 +1,12 @@
+homepage: "https://www.gwtproject.org/"
+language: jvm
+fuzzing_engines:
+  - libfuzzer
+main_repo: "https://github.com/gwtproject/gwt/"
+sanitizers:
+  - address
+vendor_ccs:
+  - "yakdan@code-intelligence.com"
+  - "patrice.salathe@code-intelligence.com"
+run_tests: False
+base_os_version: ubuntu-24-04
