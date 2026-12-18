@@ -15,7 +15,8 @@
 #
 ################################################################################
 cd $SRC/oracle-py-cx
-pip3 install .
+# cx_Oracle setup.py imports pkg_resources, which the latest setuptools no longer ships
+pip3 install --no-build-isolation .
 for fuzzer in $(find $SRC -name 'fuzz_*.py'); do
    compile_python_fuzzer $fuzzer --add-binary /opt/oracle/instantclient_21_6:./ --add-binary /usr/lib/x86_64-linux-gnu/:./
 done
