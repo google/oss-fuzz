@@ -18,8 +18,19 @@
 # Disable C99 extension warning in C++ (triggered by SD_BUS_ERROR_NULL in systemd headers)
 export CXXFLAGS="$CXXFLAGS -Wno-c99-extensions"
 
+# Pin sdeventplus and stdplus before the C++23 std::move_only_function migration
+# (libc++ in OSS-Fuzz does not implement std::move_only_function yet).
+STDPLUS_REV="85210c911b1ce601c7e9453b503cb81b5fade1b7"
+SDEVENTPLUS_REV="857171a82d6cb3c098c99a94ecb043118963ecc9"
+rm -rf subprojects/stdplus subprojects/sdeventplus || true
+sed -i "s/^revision = .*/revision = ${SDEVENTPLUS_REV}/" subprojects/sdeventplus.wrap
+
 # Download subprojects (only top-level ones)
 meson subprojects download
+
+# Pin nested stdplus/sdeventplus wrap files before meson setup downloads nested subprojects
+find subprojects -name 'stdplus.wrap' -exec sed -i "s/^revision = .*/revision = ${STDPLUS_REV}/" {} +
+find subprojects -name 'sdeventplus.wrap' -exec sed -i "s/^revision = .*/revision = ${SDEVENTPLUS_REV}/" {} +
 
 # Reset subprojects if they exist (for local rebuilding)
 if [ -d subprojects/sdbusplus ]; then git -C subprojects/sdbusplus checkout -- .; fi
