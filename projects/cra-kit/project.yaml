@@ -1,0 +1,13 @@
+homepage: "https://github.com/kdsmith18542/cra-kit"
+main_repo: "https://github.com/kdsmith18542/cra-kit"
+language: c
+primary_contact: "grywrm1337@gmail.com"
+auto_ccs:
+  - "grywrm1337@gmail.com"
+sanitizers:
+  - address
+  - undefined
+architectures:
+  - x86_64
+fuzzing_engines:
+  - libfuzzer
