@@ -1,11 +1,10 @@
 homepage: "https://wasmtime.dev/"
-primary_contact: "tsc@bytecodealliance.org"
+primary_contact: "wasmtime-security@bytecodealliance.org"
 auto_ccs:
   - "fitzgen@gmail.com"
   - "alex@alexcrichton.com"
   - "till@tillschneidereit.net"
   - "cfallin@gmail.com"
-  - "andrew.s.brown2@gmail.com"
   - "saule.cabrera@gmail.com"
   - "jeff.charles@shopify.com"
 sanitizers:
@@ -21,3 +20,4 @@ coverage_extra_args: >
   -ignore-filename-regex=.*/root/.opam/.*
   -ignore-filename-regex=.*/registry/src/.*crates.io.*/.*
   -ignore-filename-regex=.*/rustc/.*
+base_os_version: ubuntu-24-04

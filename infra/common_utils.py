@@ -115,7 +115,7 @@ class Project:
     project_yaml_path = os.path.join(self.build_integration_path,
                                      'project.yaml')
     if not os.path.exists(project_yaml_path):
-      return 'legacy'
+      return constants.DEFAULT_BASE_OS_VERSION
 
     with open(project_yaml_path) as file_handle:
       content = file_handle.read()
@@ -124,7 +124,7 @@ class Project:
         if match:
           return match.group(1)
 
-    return 'legacy'
+    return constants.DEFAULT_BASE_OS_VERSION
 
   @property
   def coverage_extra_args(self):
@@ -231,21 +231,32 @@ def pull_images(language=None):
     if (language is None or base_image_lang == 'generic' or
         base_image_lang == language):
       for base_image in base_images:
-        if not docker_pull(base_image):
+        image_with_tag = f'{base_image}:{constants.DEFAULT_BASE_OS_VERSION}'
+        if not docker_pull(image_with_tag):
           return False
 
   return True
 
 
+def _resolve_base_image_dockerfile(docker_build_dir):
+  """Returns the default OS version Dockerfile path if present, else legacy."""
+  versioned_dockerfile = os.path.join(
+      docker_build_dir, f'{constants.DEFAULT_BASE_OS_VERSION}.Dockerfile')
+  if os.path.exists(versioned_dockerfile):
+    return versioned_dockerfile
+  return os.path.join(docker_build_dir, 'Dockerfile')
+
+
 def build_image_impl(project, cache=True, pull=False, architecture='x86_64'):
   """Builds image."""
   image_name = project.name
+  base_image = is_base_image(image_name)
 
-  if is_base_image(image_name):
+  if base_image:
     image_project = 'oss-fuzz-base'
     docker_build_dir = os.path.join(OSS_FUZZ_DIR, 'infra', 'base-images',
                                     image_name)
-    dockerfile_path = os.path.join(docker_build_dir, 'Dockerfile')
+    dockerfile_path = _resolve_base_image_dockerfile(docker_build_dir)
   else:
     if not check_project_exists(project):
       return False
@@ -271,7 +282,10 @@ def build_image_impl(project, cache=True, pull=False, architecture='x86_64'):
   if not cache:
     build_args.append('--no-cache')
 
-  build_args += ['-t', image_name, '--file', dockerfile_path]
+  build_args += ['-t', image_name]
+  if base_image:
+    build_args += ['-t', f'{image_name}:{constants.DEFAULT_BASE_OS_VERSION}']
+  build_args += ['--file', dockerfile_path]
   build_args.append(docker_build_dir)
 
   if architecture == 'aarch64':

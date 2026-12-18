@@ -14,7 +14,7 @@
 #
 ################################################################################
 
-FROM gcr.io/oss-fuzz-base/base-builder-jvm
+FROM gcr.io/oss-fuzz-base/base-builder-jvm:ubuntu-24-04
 
 RUN curl -L https://dlcdn.apache.org//ant/binaries/apache-ant-1.10.12-bin.zip -o ant.zip && \
     unzip ant.zip -d $SRC/ant && \
@@ -25,7 +25,7 @@ ENV ANT $SRC/ant/apache-ant-1.10.12/bin/ant
 #
 # deploy mysql-server
 #
-RUN apt-get install -y mysql-server
+RUN apt-get update && apt-get install -y mysql-server
 
 #
 # Source build instructions on

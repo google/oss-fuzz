@@ -12,7 +12,9 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#include <ipmid/handler.hpp>
 #include <ipmid/message.hpp>
+#include <ipmid/oemrouter.hpp>
 
 #include <array>
 #include <bitset>
@@ -23,6 +25,7 @@
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <variant>
 #include <vector>
 
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
@@ -41,7 +44,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
     // Create a SecureBuffer from the fuzz input
     ipmi::SecureBuffer buf(data, data + size);
 
-    switch (selector % 16)
+    switch (selector % 20)
     {
         // ========== UNPACK CASES ==========
 
@@ -304,6 +307,108 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
                     ipmi::SecureBuffer(data, data + size));
                 pWarn.unpackCheck = true; // prevent the lg2 warning
             }
+            break;
+        }
+        case 16:
+        {
+            // Unpack nested tuples + multi-byte/sub-byte fixed_uint_t types
+            ipmi::message::Payload p(std::move(buf));
+            p.trailingOk = true;
+            std::tuple<uint8_t, uint16_t> tup{};
+            uint24_t u24{};
+            uint12_t u12{};
+            uint4_t u4{};
+            p.unpack(tup, u24, u12, u4);
+            ipmi::message::Payload out;
+            out.pack(tup, u24, u12, u4);
+            out.drain();
+            break;
+        }
+        case 17:
+        {
+            // Pack std::variant and std::optional<std::tuple<...>>
+            ipmi::message::Payload p;
+            std::variant<uint8_t, uint16_t, std::string> var;
+            if ((data[0] % 3) == 0)
+            {
+                var = data[0];
+            }
+            else if ((data[0] % 3) == 1)
+            {
+                uint16_t v = (size >= 2)
+                                 ? static_cast<uint16_t>(data[0] | (data[1] << 8))
+                                 : data[0];
+                var = v;
+            }
+            else
+            {
+                size_t len = std::min<size_t>(size, 32);
+                var = std::string(reinterpret_cast<const char*>(data), len);
+            }
+            std::optional<std::tuple<uint8_t, uint8_t>> optTup;
+            if (size >= 2 && (data[0] & 0x80))
+            {
+                optTup = std::make_tuple(data[0], data[1]);
+            }
+            p.pack(var, optTup);
+            p.drain();
+            break;
+        }
+        case 18:
+        {
+            // Exercise oem::toOemNumber / oem::toOemGroup roundtrip
+            if (size >= oem::groupMagicSize)
+            {
+                oem::Group g = {data[0], data[1], data[2]};
+                oem::Number n1 = oem::toOemNumber(g);
+                oem::Number n2 = oem::toOemNumber(data);
+                (void)oem::toOemGroup(n1);
+                (void)oem::toOemGroup(n2);
+            }
+            break;
+        }
+        case 19:
+        {
+            // Exercise Request -> IpmiHandler -> Response pack/unpack dispatch
+            boost::asio::yield_context dummyYield(
+                nullptr, boost::asio::any_io_executor{});
+            auto ctx = std::make_shared<ipmi::Context>(
+                nullptr, ipmi::netFnApp, 0, 0x01, 0, 0, 0,
+                ipmi::Privilege::Admin, 0, 0, dummyYield);
+            auto req = std::make_shared<ipmi::message::Request>(
+                ctx, std::move(buf));
+
+            auto handler = ipmi::makeHandler(
+                [](uint8_t a, uint16_t b, std::optional<uint8_t> c)
+                    -> ipmi::RspType<uint8_t, uint16_t> {
+                    if (c.has_value() && *c == 0xFF)
+                    {
+                        throw ipmi::HandlerCompletion(ipmi::ccInvalidFieldRequest);
+                    }
+                    if (a == 0xFE)
+                    {
+                        throw ipmi::HandlerException(ipmi::ccUnspecifiedError,
+                                                     "fuzz");
+                    }
+                    return ipmi::responseSuccess(a, b);
+                });
+            auto resp = handler->call(req);
+            (void)resp;
+
+            auto ctxHandler = ipmi::makeHandler(
+                [](ipmi::Context::ptr c, uint8_t v) -> ipmi::RspType<uint8_t> {
+                    return ipmi::responseSuccess(
+                        static_cast<uint8_t>(v ^ c->netFn));
+                });
+            (void)ctxHandler->call(req);
+
+            auto filter = ipmi::makeFilter(
+                [](ipmi::message::Request::ptr r) -> ipmi::Cc {
+                    return r->payload.size() > 64 ? ipmi::ccInsufficientPrivilege
+                                                  : ipmi::ccSuccess;
+                });
+            (void)filter->call(req);
+            (void)ipmi::errorResponse(req, ipmi::ccInvalidCommand);
             break;
         }
     }

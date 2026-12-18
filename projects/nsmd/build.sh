@@ -15,32 +15,53 @@
 #
 ################################################################################
 
-# Specific C files to compile (excluding instance-id.c which depends on libmctp)
-LIBNSM_SRCS=(
-    "base.c"
-    "debug-token.c"
-    "device-capability-discovery.c"
-    "device-configuration.c"
-    "diagnostics.c"
-    "firmware-utils.c"
-    "network-ports.c"
-    "pci-links.c"
-    "platform-environmental.c"
+# Dynamically discover libnsm C sources (excluding requester/ which depends on
+# libmctp and test/) so newly added upstream files do not break the build.
+mapfile -t LIBNSM_SRCS < <(
+    find "$SRC/nsmd/libnsm" -name '*.c' \
+        -not -path '*/requester/*' \
+        -not -path '*/test/*' | sort
 )
+if [ ${#LIBNSM_SRCS[@]} -eq 0 ]; then
+    echo "ERROR: No libnsm C source files found" >&2
+    exit 1
+fi
 
-# Compile C library files
+rm -f *.o libnsm.a
+
+# Compile C library files (flatten relative path into .o name to avoid collisions)
 for f in "${LIBNSM_SRCS[@]}"; do
-    $CC $CFLAGS -c "$SRC/nsmd/libnsm/$f" -I$SRC/nsmd -I$SRC/nsmd/libnsm -o "$(basename "$f" .c).o"
-done
-
-# Compile and link each C++ fuzzer harness into a separate executable
-for f in $SRC/decode_*_fuzzer.cc; do
-    name=$(basename "$f" .cc)
-    $CXX $CXXFLAGS -std=c++23 \
+    rel="${f#"$SRC/nsmd/libnsm/"}"
+    obj="${rel//\//_}"
+    obj="${obj%.c}.o"
+    $CC $CFLAGS -c "$f" \
+        -DENABLE_SYSTEM_GUID \
+        -DENABLE_GRACE_SPI_OPERATIONS \
         -I$SRC/nsmd \
         -I$SRC/nsmd/libnsm \
-        *.o \
-        "$f" \
-        -o "$OUT/$name" \
-        $LIB_FUZZING_ENGINE
+        -I$SRC/nsmd/libnsm/fpga \
+        -I$SRC/nsmd/common \
+        -o "$obj"
 done
+ar rcs libnsm.a *.o
+
+# Compile and link each C++ fuzzer harness into a separate executable
+for f in $SRC/decode_*_fuzzer.cc $SRC/nsm_*_fuzzer.cc; do
+    name=$(basename "$f" .cc)
+    $CXX $CXXFLAGS -std=c++23 \
+        -DENABLE_SYSTEM_GUID \
+        -DENABLE_GRACE_SPI_OPERATIONS \
+        -I$SRC/nsmd \
+        -I$SRC/nsmd/libnsm \
+        -I$SRC/nsmd/libnsm/fpga \
+        -I$SRC/nsmd/common \
+        "$f" \
+        libnsm.a \
+        -o "$OUT/$name" \
+        $LIB_FUZZING_ENGINE \
+        -lm
+    cp $SRC/nsm.dict "$OUT/$name.dict"
+done
+
+cp $SRC/*.options "$OUT/"
+python3 $SRC/generate_seeds.py "$OUT"

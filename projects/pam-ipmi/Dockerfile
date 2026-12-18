@@ -14,9 +14,12 @@
 #
 ################################################################################
 
-FROM gcr.io/oss-fuzz-base/base-builder
-RUN apt-get update && apt-get install -y make autoconf automake libtool libpam0g-dev libssl-dev meson ninja-build
+FROM gcr.io/oss-fuzz-base/base-builder:ubuntu-24-04
+RUN apt-get update && apt-get install -y libpam0g-dev libssl-dev
 RUN git clone --depth 1 https://github.com/openbmc/pam-ipmi pam-ipmi
-COPY build.sh pam_ipmi_fuzzer.c $SRC/
+COPY build.sh generate_seeds.py \
+     pam_ipmi_fuzzer.c pam_ipmi_pwfile_fuzzer.c pam_ipmicheck_fuzzer.c \
+     pam_ipmi_fuzzer.dict pam_ipmi_pwfile_fuzzer.dict pam_ipmicheck_fuzzer.dict \
+     $SRC/
 COPY corpus $SRC/corpus
 WORKDIR $SRC/pam-ipmi

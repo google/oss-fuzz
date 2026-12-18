@@ -14,10 +14,10 @@
 #
 ################################################################################
 
-FROM gcr.io/oss-fuzz-base/base-builder
+FROM gcr.io/oss-fuzz-base/base-builder:ubuntu-24-04
 RUN apt-get update && apt-get install -y make autoconf automake libtool pkg-config
 RUN git clone --depth 1 https://github.com/c-ares/c-ares.git
 RUN git clone --depth 1 https://github.com/google/googletest
 
 WORKDIR c-ares
-COPY build.sh run_tests.sh $SRC/
+COPY build.sh run_tests.sh *.dict *.options $SRC/
