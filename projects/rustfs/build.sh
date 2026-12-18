@@ -21,8 +21,20 @@ export CARGO_HOME="$WORK/cargo"
 export CARGO_TARGET_DIR="$WORK/target"
 export CARGO_BUILD_JOBS=1
 
+# Override OSS-Fuzz default -Ccodegen-units=1 to keep peak rustc memory within
+# CI runner limits when compiling large crates such as rustfs-ecstore.
+export RUSTFLAGS="${RUSTFLAGS:-} -Ccodegen-units=16"
+
+SAN_ARGS=()
+if [ "${SANITIZER:-}" = "coverage" ]; then
+    # Avoid stacking cargo-fuzz default ASan instrumentation on top of
+    # -Cinstrument-coverage, which OOMs rustc on GitHub Actions runners.
+    SAN_ARGS=(--sanitizer none)
+    export RUSTFLAGS="${RUSTFLAGS} -Copt-level=1"
+fi
+
 cd "$SRC/rustfs/fuzz"
-cargo fuzz build -O --no-default-features --features core
+cargo fuzz build -O "${SAN_ARGS[@]}" --no-default-features --features core
 
 FUZZ_TARGET_OUTPUT_DIR="$CARGO_TARGET_DIR/x86_64-unknown-linux-gnu/release"
 copied=0
