@@ -257,4 +257,4 @@ have no intent to restrict the use of the artifacts produced by OSS-Fuzz.
 
 [ClusterFuzz]: https://github.com/google/clusterfuzz
 [new project guide]: {{ site.baseurl }}/getting-started/new-project-guide/
-[ideal integration guide]: {{ site.baseurl }}/getting-started/new-project-guide/
+[ideal integration guide]: {{ site.baseurl }}/advanced-topics/ideal-integration/
