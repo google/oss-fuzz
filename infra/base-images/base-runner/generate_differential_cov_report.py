@@ -180,7 +180,7 @@ def generate_differential_cov_reports(minuend_profdatas, subtrahend_profdatas,
     with open(difference_text, 'w', encoding='utf-8') as file_handle:
       file_handle.write(difference.to_string())
     difference_profdata = convert_text_profdata_to_bin(difference_text)
-    if not difference_profdata.endswith('merged.profdata'):
+    if os.path.basename(difference_profdata) != 'merged.profdata':
       generate_html_report(difference_profdata, [binobject],
                            os.path.join(difference_dir, binobject))
     else:
