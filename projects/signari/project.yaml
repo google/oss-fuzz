@@ -1,7 +1,7 @@
 homepage: "https://signari.dev/"
 main_repo: "https://github.com/Binary-ly/signari"
 language: go
-primary_contact: "suliman.benhalim@binary.ly"
+primary_contact: "soliman.benhalim@gmail.com"
 base_os_version: ubuntu-24-04
 fuzzing_engines:
   - libfuzzer
