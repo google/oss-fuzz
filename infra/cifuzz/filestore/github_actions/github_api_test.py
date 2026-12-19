@@ -15,6 +15,7 @@
 import os
 import sys
 import unittest
+from unittest import mock
 
 # pylint: disable=wrong-import-position,import-error
 sys.path.append(
@@ -39,3 +40,38 @@ class GetHttpAuthHeaders(unittest.TestCase):
     }
     self.assertEqual(expected_headers,
                      github_api.get_http_auth_headers(run_config))
+
+
+class GetItemsTest(unittest.TestCase):
+  """Tests for _get_items."""
+
+  @mock.patch('filestore.github_actions.github_api._do_get_request')
+  def test_stops_on_empty_page(self, mock_get):
+    """Tests that _get_items stops at an empty page even if total_count is
+    larger than the number of items returned."""
+    pages = [
+        {
+            'total_count': 3,
+            'artifacts': [{
+                'name': 'a'
+            }, {
+                'name': 'b'
+            }]
+        },
+        {
+            'total_count': 3,
+            'artifacts': []
+        },
+    ]
+    responses = []
+    for page in pages:
+      response = mock.Mock(status_code=200)
+      response.json.return_value = page
+      responses.append(response)
+    mock_get.side_effect = responses
+
+    # pylint: disable=protected-access
+    items = list(github_api._get_items('https://api.example/artifacts', {}))
+
+    self.assertEqual([{'name': 'a'}, {'name': 'b'}], items)
+    self.assertEqual(2, mock_get.call_count)
