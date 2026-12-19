@@ -1,0 +1,12 @@
+homepage: "https://github.com/milvus-io/talon"
+main_repo: "https://github.com/milvus-io/talon.git"
+language: rust
+base_os_version: ubuntu-24-04
+primary_contact: "acctregtr@gmail.com"
+auto_ccs:
+  - "jiaqi.zhou@zilliz.com"
+fuzzing_engines:
+  - libfuzzer
+sanitizers:
+  - address
+file_github_issue: true
