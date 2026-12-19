@@ -316,7 +316,10 @@ _CHECK_LICENSE_EXTENSIONS = [
 ]
 THIRD_PARTY_DIR_NAME = 'third_party'
 
-_LICENSE_STRING = 'http://www.apache.org/licenses/LICENSE-2.0'
+_LICENSE_STRINGS = (
+    'http://www.apache.org/licenses/LICENSE-2.0',
+    'https://www.apache.org/licenses/LICENSE-2.0',
+)
 
 
 def check_license(paths):
@@ -336,7 +339,9 @@ def check_license(paths):
       continue
 
     with open(path) as file_handle:
-      if _LICENSE_STRING not in file_handle.read():
+      contents = file_handle.read()
+      if not any(
+          license_string in contents for license_string in _LICENSE_STRINGS):
         print('Missing license header in file %s.' % str(path))
         success = False
 
