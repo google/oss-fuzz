@@ -154,6 +154,15 @@ if [ "$FUZZING_LANGUAGE" = "go" ]; then
   export CXX="${CXX} -lresolv"
 fi
 
+if [ "$FUZZING_LANGUAGE" = "ruby" ] && [ "$SANITIZER" = "address" ]; then
+  # Ruby's GC finds live objects by scanning the machine stack. ASan's fake
+  # stack moves address-taken locals of instrumented C extensions off it, so
+  # the GC can free objects that are still in use and the fuzzers report
+  # crashes that are not there. Keep those locals on the real stack.
+  export CFLAGS="$CFLAGS -fsanitize-address-use-after-return=never"
+  export CXXFLAGS="$CXXFLAGS -fsanitize-address-use-after-return=never"
+fi
+
 if [ "$FUZZING_LANGUAGE" = "python" ]; then
   sanitizer_with_fuzzer_lib_dir=`python3 -c "import atheris; import os; print(atheris.path())"`
   sanitizer_with_fuzzer_output_lib=$OUT/sanitizer_with_fuzzer.so
