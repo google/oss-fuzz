@@ -94,7 +94,8 @@ def run_llvm_html_generation(objects, out_dir, workdir=COV_WORKDIR):
 
   # Extract HTML report
   cmd = [
-      'llvm-cov', 'show', '-format=html', f'-output-dir={out_dir}',
+      'llvm-cov', 'show', '-format=html', '--show-branches=count',
+      '--show-expansions', f'-output-dir={out_dir}',
       f'-instr-profile={instr_profile}', objects
   ]
 
