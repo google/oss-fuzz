@@ -1021,12 +1021,12 @@ def _get_latest_corpus(project, fuzz_target, base_corpus_dir):
 
 
 def _get_latest_public_corpus(args, fuzzer):
-  """Downloads the public corpus"""
-  target_corpus_dir = "build/corpus/%s" % args.project.name
-  if not os.path.isdir(target_corpus_dir):
-    os.makedirs(target_corpus_dir)
+  """Downloads and safely stages the public corpus."""
+  target_corpus_dir = os.path.join(
+      "build", "corpus", args.project.name)
+  os.makedirs(target_corpus_dir, exist_ok=True)
 
-  target_zip = os.path.join(target_corpus_dir, fuzzer + ".zip")
+  target_fuzzer_dir = os.path.join(target_corpus_dir, fuzzer)
 
   project_qualified_fuzz_target_name = fuzzer
   qualified_name_prefix = args.project.name + '_'
@@ -1037,30 +1037,33 @@ def _get_latest_public_corpus(args, fuzzer):
       project_name=args.project.name,
       fuzz_target=project_qualified_fuzz_target_name)
 
-  cmd = ['wget', download_url, '-O', target_zip]
   try:
-    with open(os.devnull, 'w') as stdout:
-      subprocess.check_call(cmd, stdout=stdout)
-  except OSError:
-    logger.error('Failed to download corpus')
+    with tempfile.TemporaryDirectory(
+        prefix='public-corpus-', dir=target_corpus_dir) as staging_dir:
+      target_zip = os.path.join(staging_dir, 'corpus.zip')
+      extracted_dir = os.path.join(staging_dir, 'extracted')
+      os.makedirs(extracted_dir)
 
-  target_fuzzer_dir = os.path.join(target_corpus_dir, fuzzer)
-  if not os.path.isdir(target_fuzzer_dir):
-    os.mkdir(target_fuzzer_dir)
+      with open(os.devnull, 'w') as stdout:
+        subprocess.check_call(
+            ['wget', download_url, '-O', target_zip], stdout=stdout)
 
-  target_corpus_dir = os.path.join(target_corpus_dir, fuzzer)
-  try:
-    with open(os.devnull, 'w') as stdout:
-      subprocess.check_call(
-          ['unzip', '-q', '-o', target_zip, '-d', target_fuzzer_dir],
-          stdout=stdout)
-  except OSError:
-    logger.error('Failed to unzip corpus')
+      with open(os.devnull, 'w') as stdout:
+        subprocess.check_call(
+            ['unzip', '-q', target_zip, '-d', extracted_dir],
+            stdout=stdout)
 
-  # Remove the downloaded zip
-  os.remove(target_zip)
-  return True
+      # Merge only after the complete archive extraction succeeds.
+      # Existing unrelated corpus inputs are preserved.
+      shutil.copytree(
+          extracted_dir, target_fuzzer_dir, dirs_exist_ok=True)
 
+    return True
+
+  except (OSError, subprocess.CalledProcessError) as error:
+    logger.error('Failed to download or extract public corpus for %s: %s',
+                 fuzzer, error)
+    return False
 
 def download_corpora(args):
   """Downloads most recent corpora from GCS for the given project."""
@@ -1101,9 +1104,8 @@ def download_corpora(args):
   def _download_for_single_target(fuzz_target):
     try:
       if args.public:
-        _get_latest_public_corpus(args, fuzz_target)
-      else:
-        _get_latest_corpus(args.project, fuzz_target, corpus_dir)
+        return _get_latest_public_corpus(args, fuzz_target)
+      _get_latest_corpus(args.project, fuzz_target, corpus_dir)
       return True
     except Exception as error:  # pylint:disable=broad-except
       logger.error('Corpus download for %s failed: %s.', fuzz_target,

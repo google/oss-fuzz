@@ -15,8 +15,10 @@
 
 import datetime
 import os
+import shutil
 import tempfile
 import unittest
+import zipfile
 from unittest import mock
 
 from pyfakefs import fake_filesystem_unittest
@@ -182,6 +184,133 @@ class GenerateImplTest(fake_filesystem_unittest.TestCase):
         templates.TEMPLATES,
         os.path.join(helper.OSS_FUZZ_DIR, 'projects', self.PROJECT_NAME),
         'swift')
+
+
+class PublicCorpusTest(unittest.TestCase):
+  """Tests safe downloading and extraction of public corpora."""
+
+  def setUp(self):
+    self.original_cwd = os.getcwd()
+    self.temp_root = tempfile.mkdtemp(prefix='public-corpus-test-')
+    os.chdir(self.temp_root)
+
+    self.project_name = 'test-project'
+    self.fuzzer = 'target'
+    self.corpus_root = os.path.join(
+        'build', 'corpus', self.project_name)
+    self.target_dir = os.path.join(self.corpus_root, self.fuzzer)
+    os.makedirs(self.target_dir)
+
+    self.args = mock.Mock()
+    self.args.project.name = self.project_name
+
+  def tearDown(self):
+    os.chdir(self.original_cwd)
+    shutil.rmtree(self.temp_root, ignore_errors=True)
+
+  def _run_download(self, failure=None):
+    """Runs the downloader with a real ZIP and mocked subprocess calls."""
+    calls = []
+
+    def fake_check_call(command, **kwargs):
+      calls.append(command)
+
+      if command[0] == 'wget':
+        if failure == 'wget_oserror':
+          raise FileNotFoundError('wget unavailable')
+        if failure == 'wget_process':
+          raise helper.subprocess.CalledProcessError(1, command)
+
+        archive_path = command[-1]
+        with zipfile.ZipFile(archive_path, 'w') as archive:
+          archive.writestr('new-seed', b'new corpus data')
+        return 0
+
+      if command[0] == 'unzip':
+        if failure == 'unzip_oserror':
+          raise FileNotFoundError('unzip unavailable')
+        if failure == 'unzip_process':
+          raise helper.subprocess.CalledProcessError(1, command)
+
+        with zipfile.ZipFile(command[2]) as archive:
+          archive.extractall(command[4])
+        return 0
+
+      raise AssertionError('Unexpected command: %r' % command)
+
+    with mock.patch('helper.subprocess.check_call',
+                    side_effect=fake_check_call):
+      result = helper._get_latest_public_corpus(
+          self.args, self.fuzzer)
+
+    return result, calls
+
+  def _assert_staging_cleaned(self):
+    """Checks that no temporary staging directory remains."""
+    self.assertEqual(os.listdir(self.corpus_root), [self.fuzzer])
+
+  def test_success_merges_and_preserves_existing_files(self):
+    """Successful extraction adds new inputs without deleting old ones."""
+    old_seed = os.path.join(self.target_dir, 'old-seed')
+    with open(old_seed, 'wb') as seed:
+      seed.write(b'old corpus data')
+
+    result, calls = self._run_download()
+
+    self.assertTrue(result)
+    self.assertTrue(os.path.isfile(old_seed))
+    self.assertTrue(os.path.isfile(
+        os.path.join(self.target_dir, 'new-seed')))
+    self.assertEqual(len(calls), 2)
+    self._assert_staging_cleaned()
+
+  def test_wget_oserror_returns_false_without_unzip(self):
+    """A missing wget executable must fail before extraction."""
+    result, calls = self._run_download('wget_oserror')
+
+    self.assertFalse(result)
+    self.assertEqual(len(calls), 1)
+    self._assert_staging_cleaned()
+
+  def test_wget_process_error_returns_false(self):
+    """A failed wget process must not be reported as success."""
+    result, calls = self._run_download('wget_process')
+
+    self.assertFalse(result)
+    self.assertEqual(len(calls), 1)
+    self._assert_staging_cleaned()
+
+  def test_unzip_oserror_preserves_existing_corpus(self):
+    """A missing unzip executable must leave the old corpus untouched."""
+    old_seed = os.path.join(self.target_dir, 'old-seed')
+    with open(old_seed, 'wb') as seed:
+      seed.write(b'original')
+
+    result, calls = self._run_download('unzip_oserror')
+
+    self.assertFalse(result)
+    self.assertEqual(len(calls), 2)
+    with open(old_seed, 'rb') as seed:
+      self.assertEqual(seed.read(), b'original')
+    self.assertFalse(os.path.exists(
+        os.path.join(self.target_dir, 'new-seed')))
+    self._assert_staging_cleaned()
+
+  def test_unzip_process_error_preserves_existing_corpus(self):
+    """A failed extraction must not partially update the old corpus."""
+    old_seed = os.path.join(self.target_dir, 'old-seed')
+    with open(old_seed, 'wb') as seed:
+      seed.write(b'original')
+
+    result, calls = self._run_download('unzip_process')
+
+    self.assertFalse(result)
+    self.assertEqual(len(calls), 2)
+    with open(old_seed, 'rb') as seed:
+      self.assertEqual(seed.read(), b'original')
+    self.assertFalse(os.path.exists(
+        os.path.join(self.target_dir, 'new-seed')))
+    self._assert_staging_cleaned()
 
 
 class ProjectTest(fake_filesystem_unittest.TestCase):
