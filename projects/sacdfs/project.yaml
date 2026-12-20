@@ -1,0 +1,8 @@
+homepage: "https://github.com/dsd-toolbox/sacdfs"
+language: rust
+primary_contact: "aclater@gmail.com"
+main_repo: "https://github.com/dsd-toolbox/sacdfs.git"
+fuzzing_engines:
+  - libfuzzer
+sanitizers:
+  - address
