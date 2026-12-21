@@ -41,6 +41,7 @@ zip seed_corpus.zip *
 popd
 
 cd $SRC/fontations
+export CARGO_PROFILE_RELEASE_LTO=false
 # Add +nightly after cargo if running locally and getting: error: the option `Z` is only accepted on the nightly compiler
 cargo fuzz build -O --debug-assertions
 
