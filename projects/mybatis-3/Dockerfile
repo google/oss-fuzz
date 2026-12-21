@@ -15,11 +15,14 @@
 ##########################################################################
 FROM gcr.io/oss-fuzz-base/base-builder-jvm:ubuntu-24-04
 
-RUN curl -L https://archive.apache.org/dist/maven/maven-3/3.9.11/binaries/apache-maven-3.9.11-bin.zip -o maven.zip && \
+RUN apt-get update && apt-get install -y openjdk-21-jdk-headless
+
+RUN curl -L https://archive.apache.org/dist/maven/maven-3/3.10.3/binaries/apache-maven-3.10.3-bin.zip -o maven.zip && \
     unzip maven.zip -d $SRC/maven && \
     rm -rf maven.zip
 
-ENV MVN $SRC/maven/apache-maven-3.9.11/bin/mvn
+ENV JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
+ENV MVN $SRC/maven/apache-maven-3.10.3/bin/mvn
 ENV PATH="$JAVA_HOME/bin:$PATH"
 RUN git clone --depth 1 https://github.com/mybatis/mybatis-3 mybatis-3
 COPY *.sh *.java $SRC/
