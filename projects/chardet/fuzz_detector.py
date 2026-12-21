@@ -24,9 +24,9 @@ def TestOneInput(data):
   chardet.detect(data)
 
   # Incremental feeding>
-  detector = chardet.universaldetector.UniversalDetector()
-  for b in data:
-    detector.feed(b)
+  detector = chardet.UniversalDetector()
+  for i in range(len(data)):
+    detector.feed(data[i : i + 1])
     if detector.done:
       break
   detector.close()
