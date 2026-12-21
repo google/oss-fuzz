@@ -79,6 +79,8 @@ HTTPS_CORPUS_BACKUP_URL_FORMAT = (
 LANGUAGE_REGEX = re.compile(r'[^\s]+')
 
 WORKDIR_REGEX = re.compile(r'\s*WORKDIR\s*([^\s]+)')
+# $SRC or ${SRC} as a whole variable name in a WORKDIR value.
+SRC_VARIABLE_REGEX = re.compile(r'\$(?:\{SRC\}|SRC\b)')
 
 # Regex to match special chars in project name.
 SPECIAL_CHARS_REGEX = re.compile('[^a-zA-Z0-9_-]')
@@ -603,7 +605,7 @@ def workdir_from_lines(lines, default='/src'):
     match = re.match(WORKDIR_REGEX, line)
     if match:
       workdir = match.group(1)
-      workdir = workdir.replace('$SRC', '/src')
+      workdir = SRC_VARIABLE_REGEX.sub('/src', workdir)
 
       if not os.path.isabs(workdir):
         workdir = os.path.join('/src', workdir)
@@ -619,6 +621,18 @@ def _workdir_from_dockerfile(project):
     lines = file_handle.readlines()
 
   return workdir_from_lines(lines, default=os.path.join('/src', project.name))
+
+
+def _check_local_source_workdir(workdir):
+  """Returns False and logs an error if a local checkout cannot be mounted at
+  |workdir|, e.g. because it still contains an unexpanded variable such as
+  $WORK or $GOPATH."""
+  if '$' in workdir:
+    logger.error(
+        'Cannot determine where to mount the local checkout from WORKDIR '
+        '"%s" in the Dockerfile.', workdir)
+    return False
+  return True
 
 
 def prepare_aarch64_emulation():
@@ -752,6 +766,9 @@ def build_fuzzers_impl(  # pylint: disable=too-many-arguments,too-many-locals,to
     else:
       if workdir == '/src':
         logger.error('Cannot use local checkout with "WORKDIR: /src".')
+        return False
+      if not _check_local_source_workdir(workdir):
+        logger.error('Use --mount_path to choose where to mount it.')
         return False
 
       command += [
@@ -1625,6 +1642,8 @@ def shell(args):
   run_args = _env_to_docker_args(env)
   if args.source_path:
     workdir = _workdir_from_dockerfile(args.project)
+    if not _check_local_source_workdir(workdir):
+      return False
     run_args.extend([
         '-v',
         '%s:%s' % (_get_absolute_path(args.source_path), workdir),
