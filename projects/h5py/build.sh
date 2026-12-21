@@ -22,7 +22,21 @@ then
   export ENABLE_PYSECSAN="1"
 fi
 
-# Build fuzzers in $OUT.
+# Build outside the checkout: it has an h5py directory without the compiled
+# modules.
+cd $SRC
+
+# PyInstaller imports h5py to find its compiled modules, which needs the
+# sanitizer runtime in sanitizer builds.
+python_runtime=()
+if [ -f "$OUT/sanitizer_with_fuzzer.so" ]; then
+  python_runtime=(env LD_PRELOAD="$OUT/sanitizer_with_fuzzer.so" \
+    ASAN_OPTIONS=detect_leaks=0)
+fi
+
+# Build fuzzers in $OUT. PyInstaller does not find numpy._core._exceptions on
+# its own.
 for fuzzer in $(find $SRC -name 'fuzz_*.py'); do
-  compile_python_fuzzer $fuzzer
+  "${python_runtime[@]}" compile_python_fuzzer $fuzzer \
+    --hidden-import=numpy._core._exceptions
 done
