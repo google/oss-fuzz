@@ -11,3 +11,4 @@ vendor_ccs:
   - "patrice.salathe@code-intelligence.com"
   - "jacek.trossen@code-intelligence.com"
 run_tests: False
+base_os_version: ubuntu-24-04

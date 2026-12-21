@@ -8,7 +8,7 @@ primary_contact: "javanlacerda@google.com"
 auto_ccs:
 - "pedroysb@google.com"
 - "david@adalogics.com"
-- "cloud-ti-fuzzing+bugs@google.com"
+- "cloud-ti-fuzzing-external+bugs@google.com"
 
 main_repo: "https://github.com/radvd-project/radvd"
 base_os_version: ubuntu-24-04

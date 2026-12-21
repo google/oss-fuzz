@@ -151,6 +151,12 @@ class TestRequestCoverageBuilds(fake_filesystem_unittest.TestCase):
                                                    config)
     self.assertEqual(build_steps, expected_build_steps)
 
+  def test_project_default_base_os_version(self):
+    """Tests that Project defaults base_os_version to ubuntu-24-04."""
+    project = build_project.Project('example', {'language': 'c++'},
+                                    'FROM gcr.io/oss-fuzz-base/base-builder\n')
+    self.assertEqual(project.base_os_version, 'ubuntu-24-04')
+
 
 if __name__ == '__main__':
   unittest.main(exit=False)

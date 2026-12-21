@@ -1,9 +1,9 @@
-homepage: "https://gbmc.googlesource.com/nsmd"
+homepage: "https://github.com/NVIDIA/nsmd"
 language: c++
 primary_contact: "javanlacerda@google.com"
 auto_ccs:
   - "pedroysb@google.com"
-  - "cloud-ti-fuzzing+bugs@google.com"
+  - "cloud-ti-fuzzing-external+bugs@google.com"
   - "katieclong@google.com"
   - "kennethlamar@google.com"
   - "ilhanraja@google.com"
@@ -12,5 +12,5 @@ sanitizers:
   - undefined
 fuzzing_engines:
   - libfuzzer
-main_repo: "https://gbmc.googlesource.com/nsmd"
+main_repo: "https://github.com/NVIDIA/nsmd"
 base_os_version: ubuntu-24-04
