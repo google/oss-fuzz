@@ -182,9 +182,16 @@ def get_error_source_info(crash_info):
   if not frame:
     return (None, 1)
   try:
-    return redact_src_path(frame.filename), int(frame.fileline or 1)
+    filename = redact_src_path(frame.filename)
   except TypeError:
     return (None, 1)
+  try:
+    fileline = int(frame.fileline or 1)
+  except (TypeError, ValueError):
+    fileline = 1
+  # SARIF requires startLine >= 1, but symbolizers report line 0 for code
+  # without line information.
+  return filename, max(fileline, 1)
 
 
 def get_rule_index(crash_type):
