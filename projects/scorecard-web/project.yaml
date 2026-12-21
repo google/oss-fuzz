@@ -1,5 +1,5 @@
 homepage: "https://github.com/ossf/scorecard-webapp"
-main_repo: "https://github.com/ossf/scorecard-webapp"
+main_repo: "https://github.com/ossf/scorecard-infra"
 primary_contact: "naveensrinivasan@protonmail.com"
 auto_ccs:
   - azeems@google.com
