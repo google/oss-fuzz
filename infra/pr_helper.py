@@ -113,11 +113,25 @@ def get_criticality_score(repo_url):
   return report_dict.get('default_score', 'N/A')
 
 
+def _get_contact_emails(content, key):
+  """Returns the set of email addresses listed under |key| in a project.yaml.
+
+  Tolerates a missing or null section, a single string, and non-string list
+  entries, so that every lookup is a whole-address comparison."""
+  value = content.get(key)
+  if isinstance(value, str):
+    value = [value]
+  if not isinstance(value, list):
+    return set()
+  return {entry for entry in value if isinstance(entry, str)}
+
+
 def is_known_contributor(content, email):
   """Checks if the author is in the contact list."""
-  return (email == content.get('primary_contact') or
-          email in content.get('vendor_ccs', []) or
-          email in content.get('auto_ccs', []))
+  if not isinstance(email, str) or not email:
+    return False
+  return any(email in _get_contact_emails(content, key)
+             for key in ('primary_contact', 'vendor_ccs', 'auto_ccs'))
 
 
 def _sanitize_repo_url(url):
@@ -390,18 +404,27 @@ class GithubHandler:
   def get_author_email(self):
     """Retrieves the author's email address for a pull request,
     including non-public emails."""
-    user_response = requests.get(f'{API_URL}/users/{self._pr_author}')
-    if user_response.ok:
-      email = user_response.json()['email']
-      if email:
-        return True, email
+    try:
+      user_response = requests.get(f'{API_URL}/users/{self._pr_author}',
+                                   timeout=REQUEST_TIMEOUT_SECONDS)
+      if user_response.ok:
+        email = user_response.json()['email']
+        if email:
+          return True, email
 
-    commits_response = requests.get(
-        f'{BASE_URL}/pulls/{self._pr_number}/commits', headers=self._headers)
-    if not commits_response.ok:
+      commits_response = requests.get(
+          f'{BASE_URL}/pulls/{self._pr_number}/commits',
+          headers=self._headers,
+          timeout=REQUEST_TIMEOUT_SECONDS)
+      if not commits_response.ok:
+        return False, None
+      commits = commits_response.json()
+      if not isinstance(commits, list) or not commits:
+        return False, None
+      email = commits[0]['commit']['author']['email']
+      verified = commits[0]['commit']['verification']['verified']
+    except (requests.RequestException, ValueError, KeyError, TypeError):
       return False, None
-    email = commits_response.json()[0]['commit']['author']['email']
-    verified = commits_response.json()[0]['commit']['verification']['verified']
     return verified, email
 
   def get_project_yaml(self, project_path):
@@ -452,11 +475,20 @@ class GithubHandler:
 
   def get_pull_request_number(self, commit):
     """Gets the pull request number."""
-    pr_response = requests.get(f'{BASE_URL}/commits/{commit}/pulls',
-                               headers=self._headers)
-    if not pr_response.ok:
+    try:
+      pr_response = requests.get(f'{BASE_URL}/commits/{commit}/pulls',
+                                 headers=self._headers,
+                                 timeout=REQUEST_TIMEOUT_SECONDS)
+      if not pr_response.ok:
+        return None
+      pulls = pr_response.json()
+    except (requests.RequestException, ValueError):
       return None
-    return pr_response.json()[0]['number']
+    # A commit that was not merged through a pull request has no entries.
+    if not isinstance(pulls, list) or not pulls or not isinstance(
+        pulls[0], dict):
+      return None
+    return pulls[0].get('number')
 
   def get_past_contributors(self, project_path):
     """Returns a list of past contributors of a certain project."""
@@ -498,8 +530,12 @@ class GithubHandler:
     if self._maintainers:
       return self._maintainers
 
-    response = requests.get(f'{BASE_URL}/contents/infra/MAINTAINERS.csv',
-                            headers=self._headers)
+    try:
+      response = requests.get(f'{BASE_URL}/contents/infra/MAINTAINERS.csv',
+                              headers=self._headers,
+                              timeout=REQUEST_TIMEOUT_SECONDS)
+    except requests.RequestException:
+      return self._maintainers
     if not response.ok:
       return self._maintainers
 
