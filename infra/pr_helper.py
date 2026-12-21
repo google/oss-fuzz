@@ -18,10 +18,11 @@
 import base64
 import json
 import os
+import re
 import subprocess
 import uuid
 
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 
 import requests
 import yaml
@@ -35,25 +36,79 @@ BASE_URL = f'{API_URL}/repos/{OWNER}/{REPO}'
 BRANCH = 'master'
 CRITICALITY_SCORE_PATH = '/home/runner/go/bin/criticality_score'
 COMMITS_LIMIT = 50  # Only process the most recent 50 commits.
+FILES_PER_PAGE = 100
+MAX_FILES_PAGES = 30
+MAX_PROJECTS = 20
+MAX_REPO_URL_LENGTH = 2048
+MAX_MESSAGE_BYTES = 60000
+MAX_PROJECT_YAML_BYTES = 65536
+MAX_YAML_NESTING_DEPTH = 32
+MESSAGE_TRUNCATION_SUFFIX = '... (message truncated)'
+REQUEST_TIMEOUT_SECONDS = 30
+VALID_PROJECT_NAME_REGEX = re.compile(r'^[a-zA-Z0-9_-]+$')
+_VALID_IPV6_NETLOC_REGEX = re.compile(
+    r'^(?:[^@\[\]]+@)?\[[0-9a-fA-F:.]+\](?::[0-9]+)?$')
+_YAML_OPEN_TOKENS = (
+    yaml.FlowSequenceStartToken,
+    yaml.FlowMappingStartToken,
+    yaml.BlockSequenceStartToken,
+    yaml.BlockMappingStartToken,
+)
+_YAML_CLOSE_TOKENS = (
+    yaml.FlowSequenceEndToken,
+    yaml.FlowMappingEndToken,
+    yaml.BlockEndToken,
+)
+UNRESOLVED_PROJECTS_MESSAGE = (
+    'Unable to determine which projects this PR touches. '
+    'Please review manually.')
+NON_PROJECT_FILES_MESSAGE = ('This PR modifies files outside `projects/`. '
+                             'Please review manually.<br/>')
+TOO_MANY_PROJECTS_MESSAGE = (
+    f'This PR modifies more than {MAX_PROJECTS} projects. '
+    'Please review manually.')
+
+
+def _extract_project_path(file_path):
+  """Extracts projects/<name> from a POSIX PR file path, or None."""
+  if not isinstance(file_path, str) or '\\' in file_path:
+    return None
+  parts = file_path.split('/')
+  if len(parts) < 3 or parts[0] != 'projects':
+    return None
+  if any(part in ('', '.', '..') for part in parts):
+    return None
+  project_name = parts[1]
+  if not VALID_PROJECT_NAME_REGEX.fullmatch(project_name):
+    return None
+  return f'projects/{project_name}'
 
 
 def get_criticality_score(repo_url):
   """Gets the criticality score of the project."""
-  # Criticality score does not support repo url ends with '.git'
   if repo_url.endswith('.git'):
     repo_url = repo_url[:-4]
-  report = subprocess.run([
-      CRITICALITY_SCORE_PATH, '--format', 'json',
-      '-gcp-project-id=clusterfuzz-external', '-depsdev-disable', repo_url
-  ],
-                          capture_output=True,
-                          text=True)
+  try:
+    report = subprocess.run([
+        CRITICALITY_SCORE_PATH, '--format', 'json',
+        '-gcp-project-id=clusterfuzz-external', '-depsdev-disable', repo_url
+    ],
+                            capture_output=True,
+                            text=True,
+                            errors='replace',
+                            timeout=REQUEST_TIMEOUT_SECONDS,
+                            check=False)
+  except (OSError, subprocess.SubprocessError, ValueError) as err:
+    print(f'Criticality score failed: {err}')
+    return 'N/A'
 
   try:
     report_dict = json.loads(report.stdout)
-  except:
+  except (ValueError, TypeError):
     print(f'Criticality score failed with stdout: {report.stdout}')
     print(f'Criticality score failed with stderr: {report.stderr}')
+    return 'N/A'
+  if not isinstance(report_dict, dict):
     return 'N/A'
   return report_dict.get('default_score', 'N/A')
 
@@ -67,24 +122,74 @@ def is_known_contributor(content, email):
 
 def _sanitize_repo_url(url):
   """Sanitizes a repository URL from project.yaml."""
-  if url is None:
+  if not isinstance(url, str):
     return None
-  url = str(url)
   for char in ('\n', '\r', '\x00'):
     url = url.replace(char, '')
-  # Support SSH-style URLs (git@host:path).
-  if url.startswith('git@'):
-    return url
-  parsed = urlparse(url)
-  if parsed.scheme not in ('https', 'http', 'git') or not parsed.netloc:
+  try:
+    if len(url.encode('utf-8')) > MAX_REPO_URL_LENGTH:
+      return None
+    if url.startswith('git@'):
+      return url
+    parsed = urlparse(url)
+    if parsed.scheme not in ('https', 'http', 'git') or not parsed.netloc:
+      return None
+    if (('[' in parsed.netloc or ']' in parsed.netloc) and
+        not _VALID_IPV6_NETLOC_REGEX.fullmatch(parsed.netloc)):
+      return None
+    if not parsed.hostname or not parsed.hostname.strip():
+      return None
+    _ = parsed.port
+    sanitized = parsed.geturl()
+    return sanitized if len(
+        sanitized.encode('utf-8')) <= MAX_REPO_URL_LENGTH else None
+  except ValueError:
     return None
-  return parsed.geturl()
+
+
+def _parse_project_yaml(raw_bytes):
+  """Parses project.yaml bytes safely, rejecting aliases and deep nesting."""
+  if (not isinstance(raw_bytes, (bytes, bytearray)) or
+      len(raw_bytes) > MAX_PROJECT_YAML_BYTES):
+    return {}
+  try:
+    content = raw_bytes.decode('utf-8')
+    depth = 0
+    for token in yaml.scan(content, Loader=yaml.SafeLoader):
+      if isinstance(token, yaml.AliasToken):
+        return {}
+      if isinstance(token, _YAML_OPEN_TOKENS):
+        depth += 1
+        if depth > MAX_YAML_NESTING_DEPTH:
+          return {}
+      elif isinstance(token, _YAML_CLOSE_TOKENS):
+        depth = max(0, depth - 1)
+    parsed = yaml.safe_load(content)
+  except (AttributeError, IndexError, KeyError, OverflowError, RecursionError,
+          TypeError, ValueError, yaml.YAMLError):
+    return {}
+  return parsed if isinstance(parsed, dict) else {}
+
+
+def _truncate_message(message):
+  """Caps message UTF-8 byte length for GitHub comments and GITHUB_ENV."""
+  if not isinstance(message, str):
+    return message
+  encoded = message.encode('utf-8', errors='replace')
+  if len(encoded) <= MAX_MESSAGE_BYTES:
+    return encoded.decode('utf-8')
+  suffix_bytes = len(MESSAGE_TRUNCATION_SUFFIX.encode('utf-8'))
+  truncated = encoded[:MAX_MESSAGE_BYTES - suffix_bytes].decode('utf-8',
+                                                                errors='ignore')
+  return truncated + MESSAGE_TRUNCATION_SUFFIX
 
 
 def save_env(message, is_ready_for_merge, is_internal=False):
   """Saves the outputs as environment variables."""
+  message = _truncate_message(message)
   delimiter = uuid.uuid4().hex
-  with open(os.environ['GITHUB_ENV'], 'a') as github_env:
+  with open(os.environ['GITHUB_ENV'], 'a', encoding='utf-8',
+            errors='replace') as github_env:
     github_env.write(f'MESSAGE<<{delimiter}\n{message}\n{delimiter}\n')
     github_env.write(f'IS_READY_FOR_MERGE<<{delimiter}\n'
                      f'{is_ready_for_merge}\n{delimiter}\n')
@@ -92,79 +197,91 @@ def save_env(message, is_ready_for_merge, is_internal=False):
                      f'{is_internal}\n{delimiter}\n')
 
 
+def _evaluate_project(github, project_path, pr_author, verified, email):
+  """Evaluates author status for one project, returning (message, is_ready)."""
+  project_url = f'{GITHUB_URL}/{OWNER}/{REPO}/tree/{BRANCH}/{project_path}'
+  content_dict = github.get_project_yaml(project_path)
+
+  if not content_dict:
+    new_project = github.get_integrated_project_info(project_path)
+    repo_url = _sanitize_repo_url(new_project.get('main_repo'))
+    if repo_url is None:
+      return (f'{pr_author} is integrating a new project, '
+              'but the `main_repo` is missing. '
+              'The criticality score cannot be computed.<br/>'), False
+    return (f'{pr_author} is integrating a new project:<br/>'
+            f'- Main repo: {repo_url}<br/> - Criticality score: '
+            f'{get_criticality_score(repo_url)}<br/>'), False
+
+  message = ''
+  if email and is_known_contributor(content_dict, email):
+    verified_marker = ' (verified)' if verified else ''
+    message += (
+        f'{pr_author}{verified_marker} is either the primary contact or '
+        f'is in the CCs list of [{project_path}]({project_url}).<br/>')
+    if verified:
+      return message, True
+
+  commit_sha = github.has_author_modified_project(project_path)
+  if commit_sha is None:
+    history_message = ''
+    contributors = github.get_past_contributors(project_path)
+    if contributors:
+      history_message = 'The past contributors are: '
+      history_message += ', '.join(contributors)
+    message += (
+        f'{pr_author} is a new contributor to '
+        f'[{project_path}]({project_url}). The PR must be approved by known '
+        f'contributors before it can be merged. {history_message}<br/>')
+    return message, False
+
+  previous_pr_number = github.get_pull_request_number(commit_sha)
+  if previous_pr_number is not None:
+    message += (f'{pr_author} has previously contributed to '
+                f'[{project_path}]({project_url}). '
+                f'The previous PR was [#{previous_pr_number}]'
+                f'({GITHUB_NONREF_URL}/pull/{previous_pr_number})<br/>')
+  else:
+    message += (f'{pr_author} has previously contributed to '
+                f'[{project_path}]({project_url}). The previous commit was '
+                f'{GITHUB_NONREF_URL}/commit/{commit_sha}<br/>')
+  return message, True
+
+
 def main():
   """Verifies if a PR is ready to merge."""
   github = GithubHandler()
 
-  # Bypasses PRs of the internal members.
   if github.is_author_internal_member():
     save_env(None, None, True)
     return
 
+  projects_path = github.get_projects_path()
+  if projects_path is None:
+    save_env(UNRESOLVED_PROJECTS_MESSAGE, False, False)
+    return
+  if not projects_path:
+    save_env(NON_PROJECT_FILES_MESSAGE, False, False)
+    return
+
   message = ''
   is_ready_for_merge = True
+  if github.has_non_project_files():
+    is_ready_for_merge = False
+    message += NON_PROJECT_FILES_MESSAGE
+  if len(projects_path) > MAX_PROJECTS:
+    save_env(message + TOO_MANY_PROJECTS_MESSAGE, False, False)
+    return
+
   pr_author = github.get_pr_author()
-  # Gets all modified projects path.
-  projects_path = github.get_projects_path()
   verified, email = github.get_author_email()
-
   for project_path in projects_path:
-    project_url = f'{GITHUB_URL}/{OWNER}/{REPO}/tree/{BRANCH}/{project_path}'
-    content_dict = github.get_project_yaml(project_path)
-
-    # Gets information for the new integrating project.
-    if not content_dict:
+    project_message, project_ready = _evaluate_project(github, project_path,
+                                                       pr_author, verified,
+                                                       email)
+    message += project_message
+    if not project_ready:
       is_ready_for_merge = False
-      new_project = github.get_integrated_project_info()
-      repo_url = _sanitize_repo_url(new_project.get('main_repo'))
-      if repo_url is None:
-        message += (f'{pr_author} is integrating a new project, '
-                    'but the `main_repo` is missing. '
-                    'The criticality score cannot be computed.<br/>')
-      else:
-        message += (f'{pr_author} is integrating a new project:<br/>'
-                    f'- Main repo: {repo_url}<br/> - Criticality score: '
-                    f'{get_criticality_score(repo_url)}<br/>')
-      continue
-
-    # Checks if the author is in the contact list.
-    if email:
-      if is_known_contributor(content_dict, email):
-        # Checks if the email is verified.
-        verified_marker = ' (verified)' if verified else ''
-        message += (
-            f'{pr_author}{verified_marker} is either the primary contact or '
-            f'is in the CCs list of [{project_path}]({project_url}).<br/>')
-        if verified:
-          continue
-
-    # Checks the previous commits.
-    commit_sha = github.has_author_modified_project(project_path)
-    if commit_sha is None:
-      history_message = ''
-      contributors = github.get_past_contributors(project_path)
-      if contributors:
-        history_message = 'The past contributors are: '
-        history_message += ', '.join(contributors)
-      message += (
-          f'{pr_author} is a new contributor to '
-          f'[{project_path}]({project_url}). The PR must be approved by known '
-          f'contributors before it can be merged. {history_message}<br/>')
-      is_ready_for_merge = False
-      continue
-
-    # If the previous commit is not associated with a pull request.
-    pr_message = (f'{pr_author} has previously contributed to '
-                  f'[{project_path}]({project_url}). The previous commit was '
-                  f'{GITHUB_NONREF_URL}/commit/{commit_sha}<br/>')
-
-    previous_pr_number = github.get_pull_request_number(commit_sha)
-    if previous_pr_number is not None:
-      pr_message = (f'{pr_author} has previously contributed to '
-                    f'[{project_path}]({project_url}). '
-                    f'The previous PR was [#{previous_pr_number}]'
-                    f'({GITHUB_NONREF_URL}/pull/{previous_pr_number})<br/>')
-    message += pr_message
 
   save_env(message, is_ready_for_merge, False)
 
@@ -181,26 +298,94 @@ class GithubHandler:
         'X-GitHub-Api-Version': '2022-11-28'
     }
     self._maintainers = set()
+    self._pr_files_loaded = False
+    self._pr_files = None
     os.environ['GITHUB_AUTH_TOKEN'] = self._token
 
   def get_pr_author(self):
     """Gets the pr author user name."""
     return self._pr_author
 
-  def get_projects_path(self):
-    """Gets the current project path."""
-    response = requests.get(f'{BASE_URL}/pulls/{self._pr_number}/files',
-                            headers=self._headers)
+  def _fetch_pr_files_page(self, page):
+    """Fetches a PR files page, returning (files, has_next) or None."""
+    try:
+      response = requests.get(
+          f'{BASE_URL}/pulls/{self._pr_number}/files'
+          f'?per_page={FILES_PER_PAGE}&page={page}',
+          headers=self._headers,
+          timeout=REQUEST_TIMEOUT_SECONDS)
+    except requests.RequestException:
+      return None
     if not response.ok:
-      return []
+      return None
+    try:
+      files = response.json()
+    except ValueError:
+      return None
+    if not isinstance(files, list):
+      return None
+    links = getattr(response, 'links', None)
+    has_next = isinstance(links, dict) and 'next' in links
+    return files, has_next
+
+  def get_pr_files(self):
+    """Paginates through PR files, returning None on error or truncation."""
+    if self._pr_files_loaded:
+      return self._pr_files
+
+    self._pr_files_loaded = True
+    all_files = []
+    for page in range(1, MAX_FILES_PAGES + 1):
+      page_result = self._fetch_pr_files_page(page)
+      if page_result is None:
+        return None
+      files, has_next = page_result
+      all_files.extend(files)
+      if len(files) < FILES_PER_PAGE and not has_next:
+        self._pr_files = all_files
+        return self._pr_files
+
+    return None
+
+  def get_projects_path(self):
+    """Gets sorted project paths touched by the PR, or None on failure."""
+    files = self.get_pr_files()
+    if files is None:
+      return None
 
     projects_path = set()
-    for file in response.json():
-      file_path = file['filename']
-      dir_path = file_path.split(os.sep)
-      if len(dir_path) > 1 and dir_path[0] == 'projects':
-        projects_path.add(os.sep.join(dir_path[0:2]))
-    return list(projects_path)
+    for file_entry in files:
+      if not isinstance(file_entry, dict):
+        return None
+      filename = file_entry.get('filename')
+      if not isinstance(filename, str):
+        return None
+      project_path = _extract_project_path(filename)
+      if project_path:
+        projects_path.add(project_path)
+      previous_filename = file_entry.get('previous_filename')
+      if previous_filename is not None:
+        previous_project_path = _extract_project_path(previous_filename)
+        if previous_project_path:
+          projects_path.add(previous_project_path)
+    return sorted(projects_path)
+
+  def has_non_project_files(self):
+    """Returns True if the PR modifies any file outside projects/<name>/."""
+    files = self.get_pr_files()
+    if files is None:
+      return True
+
+    for file_entry in files:
+      if not isinstance(file_entry, dict):
+        return True
+      if _extract_project_path(file_entry.get('filename')) is None:
+        return True
+      previous_filename = file_entry.get('previous_filename')
+      if (previous_filename is not None and
+          _extract_project_path(previous_filename) is None):
+        return True
+    return False
 
   def get_author_email(self):
     """Retrieves the author's email address for a pull request,
@@ -221,26 +406,47 @@ class GithubHandler:
 
   def get_project_yaml(self, project_path):
     """Gets the project yaml file."""
-    contents_url = f'{BASE_URL}/contents/{project_path}/project.yaml'
+    encoded_path = quote(project_path, safe='/')
+    contents_url = f'{BASE_URL}/contents/{encoded_path}/project.yaml'
     return self.get_yaml_file_content(contents_url)
 
   def get_yaml_file_content(self, contents_url):
-    """Gets yaml file content."""
-    response = requests.get(contents_url, headers=self._headers)
-    if not response.ok:
+    """Gets yaml file content as a dictionary, or empty dict on error."""
+    if not contents_url:
       return {}
-    content = base64.b64decode(response.json()['content']).decode('UTF-8')
-    return yaml.safe_load(content)
+    try:
+      response = requests.get(contents_url,
+                              headers=self._headers,
+                              timeout=REQUEST_TIMEOUT_SECONDS)
+      if not response.ok:
+        return {}
+      payload = response.json()
+      encoded_content = (payload.get('content')
+                         if isinstance(payload, dict) else None)
+      if (not isinstance(encoded_content, str) or
+          len(encoded_content) > MAX_PROJECT_YAML_BYTES * 2):
+        return {}
+      raw_bytes = base64.b64decode(encoded_content)
+    except (requests.RequestException, ValueError, TypeError):
+      return {}
+    return _parse_project_yaml(raw_bytes)
 
-  def get_integrated_project_info(self):
+  def get_integrated_project_info(self, project_path=None):
     """Gets the new integrated project."""
-    response = requests.get(f'{BASE_URL}/pulls/{self._pr_number}/files',
-                            headers=self._headers)
+    files = self.get_pr_files()
+    if not files:
+      return {}
 
-    for file in response.json():
-      file_path = file['filename']
-      if 'project.yaml' in file_path:
-        return self.get_yaml_file_content(file['contents_url'])
+    target_yaml = f'{project_path}/project.yaml' if project_path else None
+    for file_entry in files:
+      if not isinstance(file_entry, dict):
+        continue
+      file_path = file_entry.get('filename', '')
+      contents_url = file_entry.get('contents_url')
+      if target_yaml and file_path == target_yaml:
+        return self.get_yaml_file_content(contents_url)
+      if not target_yaml and file_path.endswith('/project.yaml'):
+        return self.get_yaml_file_content(contents_url)
 
     return {}
 
@@ -254,8 +460,10 @@ class GithubHandler:
 
   def get_past_contributors(self, project_path):
     """Returns a list of past contributors of a certain project."""
-    commits_response = requests.get(f'{BASE_URL}/commits?path={project_path}',
-                                    headers=self._headers)
+    encoded_path = quote(project_path, safe='/')
+    commits_response = requests.get(f'{BASE_URL}/commits?path={encoded_path}',
+                                    headers=self._headers,
+                                    timeout=REQUEST_TIMEOUT_SECONDS)
 
     if not commits_response.ok:
       return []
@@ -307,9 +515,12 @@ class GithubHandler:
 
   def has_author_modified_project(self, project_path):
     """Checks if the author has modified this project before."""
+    encoded_path = quote(project_path, safe='/')
+    encoded_author = quote(self._pr_author, safe='')
     commits_response = requests.get(
-        f'{BASE_URL}/commits?path={project_path}&author={self._pr_author}',
-        headers=self._headers)
+        f'{BASE_URL}/commits?path={encoded_path}&author={encoded_author}',
+        headers=self._headers,
+        timeout=REQUEST_TIMEOUT_SECONDS)
 
     if not commits_response.ok or not commits_response.json():
       return None

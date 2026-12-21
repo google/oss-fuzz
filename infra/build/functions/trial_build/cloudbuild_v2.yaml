@@ -27,30 +27,6 @@ steps:
   - '-f'
   - infra/build/functions/trial_build/Dockerfile
   - .
-- id: 'Legacy'
-  name: 'gcr.io/oss-fuzz-base/trial-build'
-  args: ['--version-tag', 'legacy']
-  waitFor: ['Build the trial-build image']
-  allowFailure: true
-  env:
-    - 'PULL_REQUEST_NUMBER=${_PR_NUMBER}'
-    - 'BRANCH=${_HEAD_BRANCH}'
-    - 'REPO=${_HEAD_REPO_URL}'
-    - 'COMMIT_SHA=${COMMIT_SHA}'
-    - 'TIMEOUT=25200'
-  timeout: 25200s
-- id: 'Ubuntu 20.04'
-  name: 'gcr.io/oss-fuzz-base/trial-build'
-  args: ['--version-tag', 'ubuntu-20-04']
-  waitFor: ['Build the trial-build image']
-  allowFailure: true
-  env:
-    - 'PULL_REQUEST_NUMBER=${_PR_NUMBER}'
-    - 'BRANCH=${_HEAD_BRANCH}'
-    - 'REPO=${_HEAD_REPO_URL}'
-    - 'COMMIT_SHA=${COMMIT_SHA}'
-    - 'TIMEOUT=25200'
-  timeout: 25200s
 - id: 'Ubuntu 24.04'
   name: 'gcr.io/oss-fuzz-base/trial-build'
   args: ['--version-tag', 'ubuntu-24-04']
@@ -67,6 +43,6 @@ steps:
   name: 'gcr.io/oss-fuzz-base/trial-build'
   entrypoint: 'python3'
   args: ['infra/build/functions/report_generator.py']
-  waitFor: ['Legacy', 'Ubuntu 20.04', 'Ubuntu 24.04']
+  waitFor: ['Ubuntu 24.04']
 logsBucket: gs://oss-fuzz-trialbuild-logs
 timeout: 25200s

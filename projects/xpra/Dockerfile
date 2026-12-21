@@ -24,7 +24,7 @@ RUN apt-get update && \
     rm -f /usr/lib/python3.12/EXTERNALLY-MANAGED && \
     update-alternatives --install /usr/local/bin/python3 python3 /usr/bin/python3.12 1 && \
     curl -sS https://bootstrap.pypa.io/get-pip.py | python3 && \
-    python3 -m pip install cython "pyinstaller==6.10.0" "setuptools==72.1.0" && \
+    python3 -m pip install cython paramiko "pyinstaller==6.10.0" "setuptools==72.1.0" && \
     # build atheris against the toolchain's libFuzzer, as `install_python.sh` does:
     CFLAGS= CXXFLAGS= \
     LIBFUZZER_LIB=$(echo /usr/local/lib/clang/*/lib/x86_64-unknown-linux-gnu/libclang_rt.fuzzer_no_main.a) \

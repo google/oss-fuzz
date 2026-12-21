@@ -57,7 +57,7 @@ sanitizers:
 
 ### Dockerfile
 
-The Dockerfile should start by `FROM gcr.io/oss-fuzz-base/base-builder-python`
+The Dockerfile should start by `FROM gcr.io/oss-fuzz-base/base-builder-python:ubuntu-24-04`
 
 Because most dependencies are already pre-installed on the images, no
 significant changes are needed in the Dockerfile for Python fuzzing projects.

@@ -14,10 +14,10 @@
 #
 ################################################################################
 
-FROM gcr.io/oss-fuzz-base/base-builder
+FROM gcr.io/oss-fuzz-base/base-builder:ubuntu-24-04
 RUN apt-get update -y && \
     apt-get install -y autoconf automake libtool curl make g++ unzip wget git \
-    binutils liblzma-dev libz-dev python-all ninja-build subversion \
+    binutils liblzma-dev libz-dev ninja-build subversion \
     pkg-config
 
 # LLVM's top-level CMakeLists.txt requires CMake >= 3.31.0, which is newer than
@@ -33,4 +33,4 @@ RUN git clone --depth 1 https://github.com/llvm/llvm-project.git
 RUN git clone --depth 1 https://github.com/AdaLogics/ada-fuzzers && \
     $SRC/ada-fuzzers/projects/llvm/copy-over.sh
 
-COPY build.sh *.py $SRC/
+COPY build.sh msan_fuzzer_init_wrap.c *.py $SRC/

@@ -39,7 +39,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
         return 0;
     }
 
-    switch (data[0] % 47) {
+    switch (data[0] % 54) {
         case 0: {  // decode_get_network_addresses_req
             if (size < 1 + sizeof(struct nsm_msg_hdr)) return 0;
             std::vector<uint8_t> msg_buf(data + 1, data + size);
@@ -539,9 +539,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
             std::vector<uint8_t> msg_buf(data + 1, data + size);
             if (!validate_nsm_msg_length(msg_buf.data(), msg_buf.size())) return 0;
             const auto* msg = reinterpret_cast<const struct nsm_msg*>(msg_buf.data());
-            memset(g_scratch[0], 0, 256);
-            auto* out_0 = reinterpret_cast<uint16_t*>(g_scratch[0]);
-            decode_query_port_telemetry_caps_req(msg, msg_buf.size(), out_0);
+            decode_query_port_telemetry_caps_req(msg, msg_buf.size());
             break;
         }
         case 43: {  // decode_query_port_telemetry_caps_resp
@@ -582,6 +580,95 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
             memset(g_scratch[0], 0, 256);
             auto* out_0 = reinterpret_cast<uint8_t*>(g_scratch[0]);
             decode_optical_module_bias_scaling_record(buf.data(), buf.size(), out_0);
+            break;
+        }
+        case 47: {  // decode_get_power_profile_req
+            if (size < 1 + sizeof(struct nsm_msg_hdr)) return 0;
+            std::vector<uint8_t> msg_buf(data + 1, data + size);
+            if (!validate_nsm_msg_length(msg_buf.data(), msg_buf.size())) return 0;
+            const auto* msg = reinterpret_cast<const struct nsm_msg*>(msg_buf.data());
+            decode_get_power_profile_req(msg, msg_buf.size());
+            break;
+        }
+        case 48: {  // decode_get_power_profile_resp
+            if (size < 2 + sizeof(struct nsm_msg_hdr)) return 0;
+            uint8_t max_entries = data[1] % (NSM_POWER_PROFILE_MAX_COUNT + 2);
+            std::vector<uint8_t> msg_buf(data + 2, data + size);
+            if (!validate_nsm_msg_length(msg_buf.data(), msg_buf.size())) return 0;
+            const auto* msg = reinterpret_cast<const struct nsm_msg*>(msg_buf.data());
+            uint8_t cc = 0;
+            uint16_t reason_code = 0;
+            uint8_t active_profile_id = 0;
+            uint8_t profile_count = 0;
+            std::vector<struct nsm_power_profile_entry> entries(max_entries);
+            decode_get_power_profile_resp(
+                msg, msg_buf.size(), &cc, &reason_code, &active_profile_id,
+                &profile_count, max_entries ? entries.data() : nullptr,
+                max_entries);
+            break;
+        }
+        case 49: {  // decode_set_power_profile_req
+            if (size < 1 + sizeof(struct nsm_msg_hdr)) return 0;
+            std::vector<uint8_t> msg_buf(data + 1, data + size);
+            if (!validate_nsm_msg_length(msg_buf.data(), msg_buf.size())) return 0;
+            const auto* msg = reinterpret_cast<const struct nsm_msg*>(msg_buf.data());
+            uint8_t profile_id = 0;
+            decode_set_power_profile_req(msg, msg_buf.size(), &profile_id);
+            break;
+        }
+        case 50: {  // decode_set_power_profile_resp
+            if (size < 1 + sizeof(struct nsm_msg_hdr)) return 0;
+            std::vector<uint8_t> msg_buf(data + 1, data + size);
+            if (!validate_nsm_msg_length(msg_buf.data(), msg_buf.size())) return 0;
+            const auto* msg = reinterpret_cast<const struct nsm_msg*>(msg_buf.data());
+            uint8_t cc = 0;
+            uint16_t reason_code = 0;
+            decode_set_power_profile_resp(msg, msg_buf.size(), &cc, &reason_code);
+            break;
+        }
+        case 51: {  // decode_get_module_inventory_information_req
+            if (size < 1 + sizeof(struct nsm_msg_hdr)) return 0;
+            std::vector<uint8_t> msg_buf(data + 1, data + size);
+            if (!validate_nsm_msg_length(msg_buf.data(), msg_buf.size())) return 0;
+            const auto* msg = reinterpret_cast<const struct nsm_msg*>(msg_buf.data());
+            uint16_t port_number = 0;
+            decode_get_module_inventory_information_req(msg, msg_buf.size(), &port_number);
+            break;
+        }
+        case 52: {  // decode_get_module_inventory_information_resp
+            if (size < 1 + sizeof(struct nsm_msg_hdr)) return 0;
+            std::vector<uint8_t> msg_buf(data + 1, data + size);
+            if (!validate_nsm_msg_length(msg_buf.data(), msg_buf.size())) return 0;
+            const auto* msg = reinterpret_cast<const struct nsm_msg*>(msg_buf.data());
+            uint8_t cc = 0;
+            uint16_t reason_code = 0;
+            struct nsm_module_inventory inv = {};
+            if (decode_get_module_inventory_information_resp(
+                    msg, msg_buf.size(), &cc, &reason_code, &inv) == NSM_SW_SUCCESS) {
+                char text[32];
+                nsm_module_inventory_text(inv.serial_number, sizeof(inv.serial_number),
+                                          true, text, sizeof(text));
+                nsm_module_inventory_text(inv.vendor_name, sizeof(inv.vendor_name),
+                                          true, text, sizeof(text));
+                nsm_module_inventory_text(inv.part_number, sizeof(inv.part_number),
+                                          true, text, sizeof(text));
+                nsm_module_inventory_text(inv.date_code, sizeof(inv.date_code),
+                                          false, text, sizeof(text));
+                nsm_module_inventory_text(inv.hw_revision, sizeof(inv.hw_revision),
+                                          true, text, sizeof(text));
+            }
+            break;
+        }
+        case 53: {  // nsm_module_inventory_text & nsm_module_inventory_find_tag
+            if (size < 4) return 0;
+            bool strip_leading = (data[1] & 1) != 0;
+            size_t out_size = data[2] % 65;
+            uint8_t tag = data[3];
+            (void)nsm_module_inventory_find_tag(tag);
+            std::vector<uint8_t> buf(data + 4, data + size);
+            std::vector<char> out(out_size);
+            nsm_module_inventory_text(buf.data(), buf.size(), strip_leading,
+                                      out_size ? out.data() : nullptr, out_size);
             break;
         }
     }

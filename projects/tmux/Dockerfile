@@ -16,7 +16,7 @@
 
 FROM gcr.io/oss-fuzz-base/base-builder:ubuntu-24-04
 RUN apt-get update && apt-get install -y autoconf automake bison pkg-config \
-    ncurses-dev libtool
+    ncurses-dev libtool zlib1g-dev
 
 RUN git clone https://github.com/libevent/libevent.git && \
     cd libevent && \
