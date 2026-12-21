@@ -26,8 +26,11 @@ export CFLAGS=$ORIG_CFLAGS
 export CXXFLAGS=$ORIG_CXXFLAGS
 python3 -m pip install .
 
+# PyInstaller does not find these NumPy and SciPy modules on its own, and the
+# targets cannot start without them.
 for fuzzer in $SRC/fuzz_*.py; do
-  compile_python_fuzzer "$fuzzer"
+  compile_python_fuzzer "$fuzzer" \
+    --hidden-import=numpy._core._exceptions --hidden-import=scipy._cyutility
 done
 
 # Generate seed corpora from a small saved model and serialized configs.
