@@ -12,7 +12,5 @@ sanitizers:
 #
 # [1] https://logging.apache.org/team-list.html
 # [2] https://google.github.io/oss-fuzz/getting-started/new-project-guide/#primary
-primary_contact: volkan@yazi.ci
-auto_ccs:
-  - piotr.karwasz@gmail.com
+primary_contact: piotr.karwasz@gmail.com
 base_os_version: ubuntu-24-04

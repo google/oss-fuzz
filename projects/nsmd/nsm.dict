@@ -31,7 +31,8 @@
 "\x04\x00\x02\x00"
 "\x04\x00\x03\x00"
 "\x05\x00\x00\x00"
-# FPGA MMIO IBC2 profile magic and LP30 platform string
+# FPGA MMIO IBC2 profile magic, LP30 platform string, and board health magic
 "IBC2"
 "LP30"
+"HLT1"
 "\xde\xc0\xad\xde"
