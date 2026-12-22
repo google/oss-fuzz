@@ -19,4 +19,5 @@ RUN apt-get update && apt-get install -y make autoconf automake xxd
 RUN git clone https://github.com/ggerganov/llama.cpp
 WORKDIR $SRC/llama.cpp
 COPY build.sh $SRC/
+COPY run_tests.sh $SRC/
 COPY fuzzers $SRC/llama.cpp/fuzzers
