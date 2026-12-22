@@ -21,7 +21,7 @@ RUN apt-get update && \
         cmake protobuf-compiler pkg-config python3 libclang-dev \
         libdbus-1-dev lld
 
-ENV RUSTUP_TOOLCHAIN nightly-2025-12-15
+ENV RUSTUP_TOOLCHAIN nightly-2026-04-16
 
 RUN rustup install $RUSTUP_TOOLCHAIN
 RUN rustup component add rust-src --toolchain $RUSTUP_TOOLCHAIN

@@ -27,6 +27,10 @@ export CXXFLAGS="-O1 -fno-omit-frame-pointer -gline-tables-only -stdlib=libc++"
 # Deno uses --export-dynamic-symbol-list which requires lld
 export RUSTFLAGS="$RUSTFLAGS -Clink-arg=-fuse-ld=lld"
 
-cargo build --release --target x86_64-unknown-linux-gnu -j$(($(nproc) / 8))
+BUILD_JOBS=$(($(nproc) / 8))
+if [ "$BUILD_JOBS" -lt 1 ]; then
+  BUILD_JOBS=1
+fi
+cargo build --release --target x86_64-unknown-linux-gnu -j"$BUILD_JOBS"
 
 cp target/x86_64-unknown-linux-gnu/release/deno $OUT/
