@@ -1,12 +1,10 @@
 base_os_version: ubuntu-24-04
 homepage: "https://opentelemetry.io/"
 language: go
-primary_contact: "cncf-opentelemetry-tc@lists.cncf.io"
+primary_contact: "security@opentelemetry.io"
 main_repo: "https://github.com/open-telemetry/opentelemetry-go-contrib/"
 auto_ccs:
-  - "pellared@gmail.com"
-  - "dashpole@google.com"
-  - "damien@famillemathi.eu"
+  - "go-maintainers@opentelemetry.io"
 fuzzing_engines:
   - libfuzzer
 sanitizers:
