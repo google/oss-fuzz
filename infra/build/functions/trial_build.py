@@ -63,9 +63,6 @@ BUILD_TYPES = {
         BuildType('introspector',
                   build_and_run_coverage.get_fuzz_introspector_steps,
                   'status-introspector.json'),
-    'indexer':
-        BuildType('indexer', build_project.get_indexer_build_steps,
-                  'status.json'),
     'fuzzing':
         BuildType('fuzzing', build_project.get_build_steps, 'status.json'),
 }
@@ -81,8 +78,6 @@ def _get_production_build_statuses(build_type):
         f'{build_type.status_filename}')
     project_statuses = json.load(request)['projects']
   except urllib.error.URLError:
-    # It is not a critical error if the status file cannot be found.
-    # This is expected for indexer.
     return {}
 
   results = {}
@@ -139,20 +134,20 @@ def handle_special_projects(args):
       args.projects.extend(project_languages[language])
 
 
-def get_args(args=None):
-  """Parses command line arguments."""
+def get_args(args=None, source=None):
+  """Parses command line arguments. If |source| is set, it is the (repo,
+  branch, commit) to build, and it overrides any --repo, --branch and --commit
+  in |args|."""
   parser = argparse.ArgumentParser(sys.argv[0], description='Test projects')
   parser.add_argument('projects',
                       help='Projects. "all" for all projects',
                       nargs='+')
-  parser.add_argument('--sanitizers',
-                      required=False,
-                      default=[
-                          'address', 'memory', 'undefined', 'coverage',
-                          'introspector', 'indexer'
-                      ],
-                      nargs='+',
-                      help='Sanitizers.')
+  parser.add_argument(
+      '--sanitizers',
+      required=False,
+      default=['address', 'memory', 'undefined', 'coverage', 'introspector'],
+      nargs='+',
+      help='Sanitizers.')
   parser.add_argument('--fuzzing-engines',
                       required=False,
                       default=['afl', 'libfuzzer', 'honggfuzz', 'centipede'],
@@ -166,6 +161,11 @@ def get_args(args=None):
                       required=False,
                       default=None,
                       help='Use specified OSS-Fuzz branch.')
+  parser.add_argument('--commit',
+                      required=False,
+                      default=None,
+                      help='Build exactly this commit of --repo instead of '
+                      'the tip of --branch.')
   parser.add_argument('--force-build',
                       action='store_true',
                       help='Build projects that failed to build on OSS-Fuzz\'s '
@@ -178,6 +178,10 @@ def get_args(args=None):
                       action='store_true',
                       help='Skip the base image build phase.')
   parsed_args = parser.parse_args(args)
+  if source:
+    # gcb.py takes |source| from the Cloud Build trigger, and |args| from a PR
+    # comment. Comments must not be able to change what gets built.
+    parsed_args.repo, parsed_args.branch, parsed_args.commit = source
   handle_special_projects(parsed_args)
   return parsed_args
 
@@ -212,9 +216,11 @@ def get_projects_to_build(specified_projects, build_type, force_build):
   return buildable_projects
 
 
-def trial_build_main(args=None, local_base_build=True):
-  """Main function for trial_build."""
-  args = get_args(args)
+def trial_build_main(args=None, local_base_build=True, source=None):
+  """Main function for trial_build. If |source| is set, it is the (repo, branch,
+  commit) to build, and it overrides any --repo, --branch and --commit in
+  |args|."""
+  args = get_args(args, source)
 
   if not args.skip_build_images:
     logging.info('Starting "Build and Push Images" phase...')
@@ -294,9 +300,6 @@ def _do_test_builds(args, test_image_suffix, end_time, version_tag):
   if 'introspector' in sanitizers:
     sanitizers.pop(sanitizers.index('introspector'))
     build_types.append(BUILD_TYPES['introspector'])
-  if 'indexer' in sanitizers:
-    sanitizers.pop(sanitizers.index('indexer'))
-    build_types.append(BUILD_TYPES['indexer'])
   if sanitizers:
     build_types.append(BUILD_TYPES['fuzzing'])
 
@@ -339,6 +342,7 @@ def _do_test_builds(args, test_image_suffix, end_time, version_tag):
                                   base_image_tag=version_tag,
                                   repo=args.repo,
                                   branch=args.branch,
+                                  commit=args.commit,
                                   parallel=False,
                                   upload=False,
                                   build_type=build_type.type_name)
@@ -420,7 +424,7 @@ def _do_build_type_builds(args, config, credentials, build_type, projects):
       continue
 
     project_yaml_sanitizers = build_project.get_sanitizer_strings(
-        project_yaml['sanitizers']) + ['coverage', 'introspector', 'indexer']
+        project_yaml['sanitizers']) + ['coverage', 'introspector']
     project_yaml['sanitizers'] = list(
         set(project_yaml_sanitizers).intersection(set(args.sanitizers)))
 
@@ -433,9 +437,10 @@ def _do_build_type_builds(args, config, credentials, build_type, projects):
           (project_name, 'No compatible sanitizers or engines'))
       continue
 
-    # Check if project's base_os_version matches the current build version.
-    project_base_os = project_yaml.get('base_os_version', 'legacy')
-    current_build_version = config.base_image_tag or 'legacy'
+    project_base_os = project_yaml.get('base_os_version',
+                                       build_project.DEFAULT_BASE_OS_VERSION)
+    current_build_version = (config.base_image_tag or
+                             build_project.DEFAULT_BASE_OS_VERSION)
 
     if project_base_os != current_build_version:
       skipped_projects.append(

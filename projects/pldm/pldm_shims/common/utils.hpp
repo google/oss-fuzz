@@ -16,44 +16,45 @@
 
 #pragma once
 
-#include <string>
+#include <libpldm/base.h>
+
 #include <algorithm>
 #include <cctype>
-
-// Forward declaration of variable_field from libpldm
-struct variable_field;
+#include <cstdint>
+#include <string>
+#include <variant>
+#include <vector>
 
 namespace pldm
 {
 namespace utils
 {
 
+struct DBusMapping
+{
+    std::string objectPath;
+    std::string interface;
+    std::string propertyName;
+    std::string propertyType;
+};
+
+using PropertyValue =
+    std::variant<bool, uint8_t, int16_t, uint16_t, int32_t, uint32_t, int64_t,
+                 uint64_t, double, std::string, std::vector<uint8_t>,
+                 std::vector<uint64_t>, std::vector<std::string>>;
+
 inline std::string toString(const struct variable_field& var)
 {
-    // We will cast the struct pointers. In libpldm, variable_field is:
-    // struct variable_field { const uint8_t* ptr; size_t length; }
-    // We can access them via reinterpret_cast if needed, or since we include
-    // libpldm headers in the fuzzer, the full definition will be available.
-    
-    // To be safe and compile without knowing the exact layout of variable_field here,
-    // we can implement this in a .cpp file or just assume the definition is available
-    // because this header is always included after libpldm headers.
-    // In package_parser.cpp:
-    // #include <libpldm/firmware_update.h> (defines variable_field)
-    // #include <phosphor-logging/lg2.hpp>
-    // So the definition is indeed available!
-    
-    const uint8_t* ptr = reinterpret_cast<const uint8_t*>(var.ptr);
-    size_t length = var.length;
-
-    if (ptr == nullptr || !length)
+    if (var.ptr == nullptr || !var.length)
     {
         return "";
     }
 
-    std::string str(reinterpret_cast<const char*>(ptr), length);
+    std::string str(reinterpret_cast<const char*>(var.ptr), var.length);
     std::replace_if(
-        str.begin(), str.end(), [](const char& c) { return !std::isprint(c); }, ' ');
+        str.begin(), str.end(),
+        [](const char& c) { return !std::isprint(static_cast<unsigned char>(c)); },
+        ' ');
     return str;
 }
 

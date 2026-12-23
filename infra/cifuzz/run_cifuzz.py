@@ -53,7 +53,7 @@ def docker_build(image):
   """Builds the CIFuzz |image|. Only suitable for building CIFuzz images."""
   command = [
       'docker', 'build', '-t', f'{BASE_CIFUZZ_DOCKER_TAG}/{image}', '--file',
-      f'{image}.Dockerfile', '.'
+      f'{image}.ubuntu-24-04.Dockerfile', '.'
   ]
   subprocess.run(command, check=True, cwd=INFRA_DIR)
 

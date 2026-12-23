@@ -14,9 +14,9 @@
 #
 ################################################################################
 
-FROM gcr.io/oss-fuzz-base/base-builder
+FROM gcr.io/oss-fuzz-base/base-builder:ubuntu-24-04
 
-RUN apt-get update && apt-get install -y make autoconf automake autopoint libtool pkg-config flex byacc
+RUN apt-get update && apt-get install -y make autoconf automake autopoint libtool pkg-config flex byacc zlib1g-dev zlib1g-dev:i386
 
 RUN git clone --depth 1 https://github.com/libyal/libcaes.git libcaes
 RUN git clone --depth 1 https://github.com/libyal/libfcrypto.git libfcrypto
@@ -30,6 +30,7 @@ RUN git clone --depth 1 https://github.com/libyal/libfwnt.git libfwnt
 RUN git clone --depth 1 https://github.com/libyal/libfwps.git libfwps
 RUN git clone --depth 1 https://github.com/libyal/libfwsi.git libfwsi
 RUN git clone --depth 1 https://github.com/libyal/libhmac.git libhmac
+RUN git clone --depth 1 https://github.com/libyal/libuna.git libuna
 
 RUN git clone --depth 1 https://github.com/libyal/libagdb.git libagdb
 RUN git clone --depth 1 https://github.com/libyal/libcreg.git libcreg
@@ -50,10 +51,12 @@ RUN git clone --depth 1 https://github.com/libyal/libwtcdb.git libwtcdb
 RUN git clone --depth 1 https://github.com/libyal/libwrc.git libwrc
 
 RUN git clone --depth 1 https://github.com/libyal/libfsapfs.git libfsapfs
+RUN git clone --depth 1 https://github.com/libyal/libfsclfs.git libfsclfs
 RUN git clone --depth 1 https://github.com/libyal/libfsext.git libfsext
 RUN git clone --depth 1 https://github.com/libyal/libfsfat.git libfsfat
 RUN git clone --depth 1 https://github.com/libyal/libfshfs.git libfshfs
 RUN git clone --depth 1 https://github.com/libyal/libfsntfs.git libfsntfs
+RUN git clone --depth 1 https://github.com/libyal/libfsrefs.git libfsrefs
 RUN git clone --depth 1 https://github.com/libyal/libfsxfs.git libfsxfs
 
 RUN git clone --depth 1 https://github.com/libyal/libbde.git libbde

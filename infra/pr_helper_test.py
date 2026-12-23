@@ -16,7 +16,9 @@
 ################################################################################
 """PR helper env variable injection and URL sanitization tests."""
 
+import base64
 import os
+import subprocess
 import tempfile
 import unittest
 from unittest import mock
@@ -140,6 +142,42 @@ class SaveEnvTest(unittest.TestCase):
     self.assertNotIn('x', env_vars)
     self.assertEqual(len(env_vars), 3)
 
+  def test_save_env_truncates_oversized_ascii_and_utf8_messages(self):
+    """Oversized ASCII and multi-byte UTF-8 messages stay within byte cap."""
+    oversized_ascii = 'a' * (pr_helper.MAX_MESSAGE_BYTES + 10000)
+    pr_helper.save_env(oversized_ascii, False, False)
+    env_vars = _parse_github_env(self._read_env_file())
+    self.assertLessEqual(len(env_vars['MESSAGE'].encode('utf-8')),
+                         pr_helper.MAX_MESSAGE_BYTES)
+    self.assertTrue(env_vars['MESSAGE'].endswith(
+        pr_helper.MESSAGE_TRUNCATION_SUFFIX))
+
+    with open(self.env_file.name, 'w', encoding='utf-8'):
+      pass
+    oversized_utf8 = '\u00e9' * (pr_helper.MAX_MESSAGE_BYTES // 2 + 500)
+    pr_helper.save_env(oversized_utf8, False, False)
+    env_vars = _parse_github_env(self._read_env_file())
+    self.assertLessEqual(len(env_vars['MESSAGE'].encode('utf-8')),
+                         pr_helper.MAX_MESSAGE_BYTES)
+    self.assertTrue(env_vars['MESSAGE'].endswith(
+        pr_helper.MESSAGE_TRUNCATION_SUFFIX))
+
+  def test_save_env_sanitizes_lone_surrogates(self):
+    """Short and oversized messages with lone surrogates write valid UTF-8."""
+    pr_helper.save_env('prefix\ud800suffix\udc80', False, False)
+    env_vars = _parse_github_env(self._read_env_file())
+    self.assertEqual(env_vars['MESSAGE'], 'prefix?suffix?')
+
+    with open(self.env_file.name, 'w', encoding='utf-8'):
+      pass
+    pr_helper.save_env('\ud800' * (pr_helper.MAX_MESSAGE_BYTES + 100), False,
+                       False)
+    env_vars = _parse_github_env(self._read_env_file())
+    self.assertLessEqual(len(env_vars['MESSAGE'].encode('utf-8')),
+                         pr_helper.MAX_MESSAGE_BYTES)
+    self.assertTrue(env_vars['MESSAGE'].endswith(
+        pr_helper.MESSAGE_TRUNCATION_SUFFIX))
+
 
 class SanitizeRepoUrlTest(unittest.TestCase):
   """Verify _sanitize_repo_url strips control chars and validates scheme."""
@@ -205,6 +243,63 @@ class SanitizeRepoUrlTest(unittest.TestCase):
     self.assertNotIn('\n', result)
     self.assertEqual(result, 'git@github.com:google/repo.gitEVIL=1')
 
+  def test_oversized_url_rejected(self):
+    """URLs exceeding MAX_REPO_URL_LENGTH bytes are rejected."""
+    prefix = 'https://github.com/org/'
+    at_limit = prefix + 'a' * (pr_helper.MAX_REPO_URL_LENGTH - len(prefix))
+    over_limit = at_limit + 'a'
+    self.assertEqual(pr_helper._sanitize_repo_url(at_limit), at_limit)
+    self.assertIsNone(pr_helper._sanitize_repo_url(over_limit))
+    self.assertIsNone(
+        pr_helper._sanitize_repo_url('git@github.com:' +
+                                     'a' * pr_helper.MAX_REPO_URL_LENGTH))
+
+  def test_lone_surrogates_and_invalid_ipv6_rejected(self):
+    """URLs with lone surrogates, invalid IPv6, or non-str types return None."""
+    self.assertIsNone(
+        pr_helper._sanitize_repo_url('https://github.com/a/b\ud800'))
+    self.assertIsNone(pr_helper._sanitize_repo_url('git@github.com:a/b\udc80'))
+    self.assertIsNone(pr_helper._sanitize_repo_url('https://[invalid'))
+    self.assertIsNone(pr_helper._sanitize_repo_url('https://[::1]foo/bar'))
+    self.assertIsNone(
+        pr_helper._sanitize_repo_url('https://user[foo]@[::1]/repo'))
+    self.assertIsNone(
+        pr_helper._sanitize_repo_url('https://user]foo@[::1]/repo'))
+    self.assertIsNone(pr_helper._sanitize_repo_url('https://user@/repo'))
+    self.assertIsNone(pr_helper._sanitize_repo_url('https://:80/repo'))
+    self.assertIsNone(pr_helper._sanitize_repo_url('https://   /repo'))
+    self.assertIsNone(
+        pr_helper._sanitize_repo_url('https://example.com:99999/repo'))
+    self.assertIsNone(pr_helper._sanitize_repo_url(['https://github.com/a/b']))
+    self.assertIsNone(pr_helper._sanitize_repo_url({'url': 'https://a.com'}))
+    self.assertIsNone(pr_helper._sanitize_repo_url(12345))
+
+
+class GetCriticalityScoreTest(unittest.TestCase):
+  """Verify criticality_score subprocess failures fail gracefully."""
+
+  @mock.patch('pr_helper.subprocess.run')
+  def test_returns_na_on_timeout_oserror_or_non_dict_json(self, mock_run):
+    """Timeouts, OSError, ValueError, and non-dict JSON return N/A safely."""
+    mock_run.side_effect = subprocess.TimeoutExpired(cmd='criticality_score',
+                                                     timeout=30)
+    self.assertEqual(pr_helper.get_criticality_score('https://github.com/a/b'),
+                     'N/A')
+
+    mock_run.side_effect = OSError('Argument list too long')
+    self.assertEqual(pr_helper.get_criticality_score('https://github.com/a/b'),
+                     'N/A')
+
+    mock_run.side_effect = UnicodeEncodeError('utf-8', '\ud800', 0, 1,
+                                              'surrogates not allowed')
+    self.assertEqual(pr_helper.get_criticality_score('https://github.com/a/b'),
+                     'N/A')
+
+    mock_run.side_effect = None
+    mock_run.return_value = mock.Mock(stdout='null', stderr='')
+    self.assertEqual(pr_helper.get_criticality_score('https://github.com/a/b'),
+                     'N/A')
+
 
 class IsKnownContributorTest(unittest.TestCase):
   """Verify contact-list matching in is_known_contributor."""
@@ -245,6 +340,395 @@ class IsKnownContributorTest(unittest.TestCase):
     }
     self.assertFalse(pr_helper.is_known_contributor(content,
                                                     'user@example.com'))
+
+
+class _FakeResponse:
+  """Minimal HTTP response stub for GithubHandler tests."""
+
+  def __init__(self, status_code, payload=None, json_error=False, links=None):
+    self.status_code = status_code
+    self.ok = 200 <= status_code < 300
+    self._payload = payload
+    self._json_error = json_error
+    self.links = links or {}
+
+  def json(self):
+    """Returns the configured payload or raises ValueError."""
+    if self._json_error:
+      raise ValueError('invalid json')
+    return self._payload
+
+
+class GetProjectsPathTest(unittest.TestCase):
+  """Verify pagination, fail-closed errors, renames, and non-project checks."""
+
+  def setUp(self):
+    self.env_patcher = mock.patch.dict(os.environ, {
+        'PRAUTHOR': 'contributor',
+        'GITHUBTOKEN': 'test-token',
+        'PRNUMBER': '42',
+    })
+    self.env_patcher.start()
+    self.handler = pr_helper.GithubHandler()
+
+  def tearDown(self):
+    self.env_patcher.stop()
+
+  @mock.patch('pr_helper.requests.get')
+  def test_paginates_across_multiple_pages(self, mock_get):
+    """Files past page 1 are discovered and sorted deterministically."""
+    page1 = [{'filename': f'projects/alpha/file-{i}.txt'} for i in range(100)]
+    page2 = [{'filename': 'projects/zeta/Dockerfile'}]
+    mock_get.side_effect = [
+        _FakeResponse(200, page1),
+        _FakeResponse(200, page2),
+    ]
+
+    projects = self.handler.get_projects_path()
+    self.assertEqual(projects, ['projects/alpha', 'projects/zeta'])
+    self.assertFalse(self.handler.has_non_project_files())
+    self.assertEqual(mock_get.call_count, 2)
+    self.assertIn('per_page=100&page=1', mock_get.call_args_list[0].args[0])
+    self.assertIn('per_page=100&page=2', mock_get.call_args_list[1].args[0])
+
+  @mock.patch('pr_helper.requests.get')
+  def test_fails_closed_when_truncated_at_max_pages(self, mock_get):
+    """PRs hitting the 3000-file pagination ceiling return None."""
+    full_page = [{'filename': 'projects/alpha/a.txt'}] * 100
+    mock_get.return_value = _FakeResponse(200, full_page)
+
+    self.assertIsNone(self.handler.get_projects_path())
+    self.assertTrue(self.handler.has_non_project_files())
+    self.assertEqual(mock_get.call_count, pr_helper.MAX_FILES_PAGES)
+
+  @mock.patch('pr_helper.requests.get')
+  def test_fails_closed_on_api_error_or_exception(self, mock_get):
+    """Non-2xx responses, network errors, and malformed payloads return None."""
+    mock_get.return_value = _FakeResponse(500, {'message': 'Server Error'})
+    self.assertIsNone(self.handler.get_projects_path())
+
+    self.handler = pr_helper.GithubHandler()
+    mock_get.side_effect = pr_helper.requests.RequestException('timeout')
+    self.assertIsNone(self.handler.get_projects_path())
+
+    self.handler = pr_helper.GithubHandler()
+    mock_get.side_effect = None
+    mock_get.return_value = _FakeResponse(200, json_error=True)
+    self.assertIsNone(self.handler.get_projects_path())
+
+    self.handler = pr_helper.GithubHandler()
+    mock_get.return_value = _FakeResponse(200, {'not': 'a list'})
+    self.assertIsNone(self.handler.get_projects_path())
+
+  @mock.patch('pr_helper.requests.get')
+  def test_detects_renamed_project_and_non_project_files(self, mock_get):
+    """Renames out of a project and non-project files are detected."""
+    mock_get.return_value = _FakeResponse(200, [{
+        'filename': 'projects/attacker/Dockerfile',
+        'previous_filename': 'projects/victim/Dockerfile',
+    }, {
+        'filename': '.github/workflows/pr_helper.yml',
+    }])
+
+    self.assertEqual(self.handler.get_projects_path(),
+                     ['projects/attacker', 'projects/victim'])
+    self.assertTrue(self.handler.has_non_project_files())
+
+  @mock.patch('pr_helper.requests.get')
+  def test_rejects_traversal_and_top_level_projects_file(self, mock_get):
+    """Top-level files under projects/ and .. segments are non-project files."""
+    mock_get.return_value = _FakeResponse(200, [{
+        'filename': 'projects/README.md',
+    }, {
+        'filename': 'projects/../infra/helper.py',
+    }, {
+        'filename': 'projects/curl/sub/../Dockerfile',
+    }, {
+        'filename': 'projects/curl#x/Dockerfile',
+    }, {
+        'filename': 'projects/curl%2fproject.yaml?x=/Dockerfile',
+    }, {
+        'filename': 'projects\\curl\\Dockerfile',
+    }])
+
+    self.assertEqual(self.handler.get_projects_path(), [])
+    self.assertTrue(self.handler.has_non_project_files())
+
+  @mock.patch('pr_helper.requests.get')
+  def test_exact_100_files_and_link_next_pagination(self, mock_get):
+    """Exact 100-file PR succeeds and Link rel=next forces extra page fetch."""
+    page1 = [{'filename': f'projects/alpha/f-{i}.txt'} for i in range(100)]
+    mock_get.side_effect = [
+        _FakeResponse(200, page1),
+        _FakeResponse(200, []),
+    ]
+    self.assertEqual(self.handler.get_projects_path(), ['projects/alpha'])
+    self.assertFalse(self.handler.has_non_project_files())
+    self.assertEqual(mock_get.call_count, 2)
+
+    self.handler = pr_helper.GithubHandler()
+    mock_get.reset_mock()
+    mock_get.side_effect = [
+        _FakeResponse(200, [{
+            'filename': 'projects/alpha/a.txt'
+        }],
+                      links={'next': {
+                          'url': 'https://api.github.com/next'
+                      }}),
+        _FakeResponse(200, [{
+            'filename': 'projects/beta/b.txt'
+        }]),
+    ]
+    self.assertEqual(self.handler.get_projects_path(),
+                     ['projects/alpha', 'projects/beta'])
+    self.assertEqual(mock_get.call_count, 2)
+
+  @mock.patch('pr_helper.requests.get')
+  def test_removed_file_and_null_previous_filename(self, mock_get):
+    """Removed project files with previous_filename=None are handled safely."""
+    mock_get.return_value = _FakeResponse(200, [{
+        'filename': 'projects/alpha/obsolete.txt',
+        'status': 'removed',
+        'previous_filename': None,
+    }])
+    self.assertEqual(self.handler.get_projects_path(), ['projects/alpha'])
+    self.assertFalse(self.handler.has_non_project_files())
+
+  @mock.patch('pr_helper.requests.get')
+  def test_get_integrated_project_info_and_malformed_yaml(self, mock_get):
+    """Matches target project and returns empty dict on malformed YAML."""
+    valid_b64 = base64.b64encode(
+        b'main_repo: https://github.com/example/newproj\n').decode('ascii')
+    mock_get.side_effect = [
+        _FakeResponse(200, [{
+            'filename': 'projects/existing/build.sh',
+            'contents_url': 'https://api.github.com/existing',
+        }, {
+            'filename': 'projects/newproj/project.yaml',
+            'contents_url': 'https://api.github.com/newproj/yaml',
+        }]),
+        _FakeResponse(200, {'content': valid_b64}),
+    ]
+    info = self.handler.get_integrated_project_info('projects/newproj')
+    self.assertEqual(info, {'main_repo': 'https://github.com/example/newproj'})
+
+    self.handler = pr_helper.GithubHandler()
+    empty_b64 = base64.b64encode(b'').decode('ascii')
+    mock_get.side_effect = [
+        _FakeResponse(200, [{
+            'filename': 'projects/empty/project.yaml',
+            'contents_url': 'https://api.github.com/empty/yaml',
+        }]),
+        _FakeResponse(200, {'content': empty_b64}),
+    ]
+    self.assertEqual(self.handler.get_integrated_project_info('projects/empty'),
+                     {})
+
+  @mock.patch('pr_helper.requests.get')
+  def test_get_yaml_file_content_blocks_yaml_dos_payloads(self, mock_get):
+    """YAML alias bombs, deep nesting, overflow, and huge blobs return {}."""
+    merge_bomb_lines = ['a0: &a0 {x: 1}']
+    for i in range(1, 30):
+      merge_bomb_lines.append(f'a{i}: &a{i}\n  <<: [*a{i - 1}, *a{i - 1}]')
+    payloads = [
+        '\n'.join(merge_bomb_lines).encode('utf-8'),
+        ('[' * 1500 + ']' * 1500).encode('utf-8'),
+        ('a: 1:' + ':'.join(['59'] * 1000) + '.5').encode('utf-8'),
+        b'a: ' + b'x' * (pr_helper.MAX_PROJECT_YAML_BYTES + 1),
+        b'a: !!bool bogus',
+        b'a: !!int ""',
+        b'a: !!int "-"',
+        b'a: !!float ""',
+        b'a: !!timestamp bogus',
+        b'a: !!binary "not-base64!!!"',
+        b'a: !!pairs [1]',
+    ]
+    for raw_payload in payloads:
+      encoded = base64.b64encode(raw_payload).decode('ascii')
+      mock_get.return_value = _FakeResponse(200, {'content': encoded})
+      self.assertEqual(
+          self.handler.get_yaml_file_content('https://api.github.com/yaml'), {})
+
+  def test_parse_project_yaml_rejects_non_bytes_input(self):
+    """Non-bytes input to _parse_project_yaml returns {}."""
+    self.assertEqual(pr_helper._parse_project_yaml(None), {})
+    self.assertEqual(pr_helper._parse_project_yaml('main_repo: x'), {})
+
+
+class MainFailClosedTest(unittest.TestCase):
+  """Verify main() never fails open on empty, error, or mixed PRs."""
+
+  def setUp(self):
+    self.env_file = tempfile.NamedTemporaryFile(mode='w',
+                                                delete=False,
+                                                suffix='.env')
+    self.env_file.close()
+    self.env_patcher = mock.patch.dict(
+        os.environ, {
+            'PRAUTHOR': 'external-user',
+            'GITHUBTOKEN': 'test-token',
+            'PRNUMBER': '7',
+            'GITHUB_ENV': self.env_file.name,
+        })
+    self.env_patcher.start()
+
+  def tearDown(self):
+    self.env_patcher.stop()
+    os.unlink(self.env_file.name)
+
+  def _read_env(self):
+    with open(self.env_file.name, 'r', encoding='utf-8') as handle:
+      return _parse_github_env(handle.read())
+
+  @mock.patch('pr_helper.GithubHandler')
+  def test_main_fails_closed_when_projects_path_is_none_or_empty(
+      self, mock_handler_cls):
+    """None or empty project lists must set IS_READY_FOR_MERGE=False."""
+    for projects_value in (None, []):
+      with open(self.env_file.name, 'w', encoding='utf-8'):
+        pass
+      handler = mock_handler_cls.return_value
+      handler.is_author_internal_member.return_value = False
+      handler.get_pr_author.return_value = 'external-user'
+      handler.get_projects_path.return_value = projects_value
+
+      pr_helper.main()
+      env_vars = self._read_env()
+      self.assertEqual(env_vars['IS_READY_FOR_MERGE'], 'False')
+      self.assertEqual(env_vars['IS_INTERNAL'], 'False')
+      self.assertIn('review manually', env_vars['MESSAGE'])
+
+  @mock.patch('pr_helper.GithubHandler')
+  def test_main_fails_closed_when_pr_modifies_non_project_files(
+      self, mock_handler_cls):
+    """Known maintainer touching non-project files requires manual review."""
+    handler = mock_handler_cls.return_value
+    handler.is_author_internal_member.return_value = False
+    handler.get_pr_author.return_value = 'legit-user'
+    handler.get_projects_path.return_value = ['projects/curl']
+    handler.has_non_project_files.return_value = True
+    handler.get_author_email.return_value = (True, 'maintainer@curl.se')
+    handler.get_project_yaml.return_value = {
+        'primary_contact': 'maintainer@curl.se',
+    }
+
+    pr_helper.main()
+    env_vars = self._read_env()
+    self.assertEqual(env_vars['IS_READY_FOR_MERGE'], 'False')
+    self.assertIn('outside `projects/`', env_vars['MESSAGE'])
+
+  @mock.patch('pr_helper.GithubHandler')
+  def test_main_marks_ready_for_verified_project_only_pr(
+      self, mock_handler_cls):
+    """Verified maintainer modifying only their project gets Ready to merge."""
+    handler = mock_handler_cls.return_value
+    handler.is_author_internal_member.return_value = False
+    handler.get_pr_author.return_value = 'legit-user'
+    handler.get_projects_path.return_value = ['projects/curl']
+    handler.has_non_project_files.return_value = False
+    handler.get_author_email.return_value = (True, 'maintainer@curl.se')
+    handler.get_project_yaml.return_value = {
+        'primary_contact': 'maintainer@curl.se',
+    }
+
+    pr_helper.main()
+    env_vars = self._read_env()
+    self.assertEqual(env_vars['IS_READY_FOR_MERGE'], 'True')
+    self.assertEqual(env_vars['IS_INTERNAL'], 'False')
+
+  @mock.patch('pr_helper.GithubHandler')
+  def test_main_fails_closed_when_project_count_exceeds_limit(
+      self, mock_handler_cls):
+    """PRs exceeding MAX_PROJECTS fail closed without per-project API fanout."""
+    handler = mock_handler_cls.return_value
+    handler.is_author_internal_member.return_value = False
+    handler.get_pr_author.return_value = 'external-user'
+    handler.get_projects_path.return_value = [
+        f'projects/proj-{i}' for i in range(pr_helper.MAX_PROJECTS + 1)
+    ]
+    handler.has_non_project_files.return_value = False
+
+    pr_helper.main()
+    env_vars = self._read_env()
+    self.assertEqual(env_vars['IS_READY_FOR_MERGE'], 'False')
+    self.assertEqual(env_vars['IS_INTERNAL'], 'False')
+    self.assertEqual(env_vars['MESSAGE'], pr_helper.TOO_MANY_PROJECTS_MESSAGE)
+    handler.get_author_email.assert_not_called()
+    handler.get_project_yaml.assert_not_called()
+
+  @mock.patch('pr_helper.GithubHandler')
+  def test_main_reports_non_project_files_when_project_count_exceeds_limit(
+      self, mock_handler_cls):
+    """Mixed PRs exceeding MAX_PROJECTS warn about both non-project and cap."""
+    handler = mock_handler_cls.return_value
+    handler.is_author_internal_member.return_value = False
+    handler.get_pr_author.return_value = 'external-user'
+    handler.get_projects_path.return_value = [
+        f'projects/proj-{i}' for i in range(pr_helper.MAX_PROJECTS + 1)
+    ]
+    handler.has_non_project_files.return_value = True
+
+    pr_helper.main()
+    env_vars = self._read_env()
+    self.assertEqual(env_vars['IS_READY_FOR_MERGE'], 'False')
+    self.assertEqual(env_vars['IS_INTERNAL'], 'False')
+    self.assertEqual(
+        env_vars['MESSAGE'], pr_helper.NON_PROJECT_FILES_MESSAGE +
+        pr_helper.TOO_MANY_PROJECTS_MESSAGE)
+    handler.get_author_email.assert_not_called()
+    handler.get_project_yaml.assert_not_called()
+
+  @mock.patch('pr_helper.GithubHandler')
+  def test_main_allows_exact_max_projects_limit(self, mock_handler_cls):
+    """PRs touching exactly MAX_PROJECTS proceed normally."""
+    handler = mock_handler_cls.return_value
+    handler.is_author_internal_member.return_value = False
+    handler.get_pr_author.return_value = 'legit-user'
+    handler.get_projects_path.return_value = [
+        f'projects/proj-{i}' for i in range(pr_helper.MAX_PROJECTS)
+    ]
+    handler.has_non_project_files.return_value = False
+    handler.get_author_email.return_value = (True, 'maintainer@example.com')
+    handler.get_project_yaml.return_value = {
+        'primary_contact': 'maintainer@example.com',
+    }
+
+    pr_helper.main()
+    env_vars = self._read_env()
+    self.assertEqual(env_vars['IS_READY_FOR_MERGE'], 'True')
+    self.assertEqual(env_vars['IS_INTERNAL'], 'False')
+    self.assertEqual(handler.get_project_yaml.call_count,
+                     pr_helper.MAX_PROJECTS)
+
+  @mock.patch('pr_helper.requests.get')
+  def test_main_survives_malformed_explicit_yaml_tags_in_pr(self, mock_get):
+    """Malformed YAML tags in an untrusted PR do not crash before save_env."""
+    for malformed_yaml in (b'a: !!bool bogus', b'a: !!int ""',
+                           b'a: !!timestamp bogus'):
+      with open(self.env_file.name, 'w', encoding='utf-8'):
+        pass
+      encoded_yaml = base64.b64encode(malformed_yaml).decode('ascii')
+      mock_get.side_effect = [
+          _FakeResponse(
+              200,
+              {'content': base64.b64encode(b'a,b,maintainer').decode('ascii')}),
+          _FakeResponse(200, [{
+              'filename': 'projects/newproj/project.yaml',
+              'contents_url': 'https://api.github.com/newproj/yaml',
+          }, {
+              'filename': 'infra/helper.py',
+              'contents_url': 'https://api.github.com/infra/helper.py',
+          }]),
+          _FakeResponse(200, {'email': 'external@example.com'}),
+          _FakeResponse(404, {}),
+          _FakeResponse(200, {'content': encoded_yaml}),
+      ]
+      pr_helper.main()
+      env_vars = self._read_env()
+      self.assertEqual(env_vars['IS_READY_FOR_MERGE'], 'False')
+      self.assertEqual(env_vars['IS_INTERNAL'], 'False')
+      self.assertIn('outside `projects/`', env_vars['MESSAGE'])
+      self.assertIn('`main_repo` is missing', env_vars['MESSAGE'])
 
 
 if __name__ == '__main__':

@@ -14,7 +14,7 @@
 #
 ################################################################################
 
-FROM gcr.io/oss-fuzz-base/base-builder-go
+FROM gcr.io/oss-fuzz-base/base-builder-go:ubuntu-24-04
 
 # The Go version is intentionally not pinned here. tailscale's go.mod (`go`
 # directive) is the single source of truth; GOTOOLCHAIN=auto fetches a matching

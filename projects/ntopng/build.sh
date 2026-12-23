@@ -113,7 +113,7 @@ cd $NTOPNG_HOME
 
 ./autogen.sh
 
-export LDFLAGS="-lglib-2.0"
+export LDFLAGS="-Wl,-Bstatic -lglib-2.0 -lpcre2-8 -Wl,-Bdynamic"
 export LIBS="$(net-snmp-config --libs | sed 's/-L[^ ]*//g; s/-lnetsnmp//')" # For auto-detection of net-snmp *static* library
 ./configure --enable-fuzztargets --without-hiredis --with-zmq-static \
     --with-json-c-static --with-maxminddb-static
@@ -124,4 +124,20 @@ make -j$(nproc) fuzz_all
 find fuzz/ -regex 'fuzz/fuzz_[a-z_]*\(\.\(zip\|dict\|options\)\)?' -exec cp {} $OUT/ \;
 
 # Create the directory structure needed for fuzzing
-mkdir -p $OUT/install $OUT/data-dir $OUT/docs $OUT/scripts/callbacks
+mkdir -p $OUT/install $OUT/data-dir $OUT/docs $OUT/scripts/callbacks $OUT/lib
+for lib in libglib-2.0.so.0 libpcre2-8.so.0; do
+  for dir in /lib/x86_64-linux-gnu /usr/lib/x86_64-linux-gnu; do
+    if [ -e "$dir/$lib" ]; then
+      cp -L "$dir/$lib" "$OUT/lib/"
+      break
+    fi
+  done
+done
+if [ -f "$OUT/lib/libglib-2.0.so.0" ]; then
+  patchelf --force-rpath --set-rpath '$ORIGIN' "$OUT/lib/libglib-2.0.so.0"
+fi
+for fuzzer_bin in $OUT/fuzz_*; do
+  if [ -f "$fuzzer_bin" ] && [ -x "$fuzzer_bin" ]; then
+    patchelf --force-rpath --set-rpath '$ORIGIN/lib' "$fuzzer_bin"
+  fi
+done
