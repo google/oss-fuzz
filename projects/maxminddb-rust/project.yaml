@@ -1,0 +1,9 @@
+homepage: "https://github.com/oschwald/maxminddb-rust"
+main_repo: "https://github.com/oschwald/maxminddb-rust"
+primary_contact: "oschwald@gmail.com"
+language: rust
+fuzzing_engines:
+  - libfuzzer
+sanitizers:
+  - address
+base_os_version: ubuntu-24-04
