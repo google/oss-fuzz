@@ -58,6 +58,9 @@ TARGETS="\
   fuzz_rpc_full \
   fuzz_rpc_full_no_exceptions \
   fuzz_zmq \
+  p2p-peerlist_fuzz_tests \
+  p2p-commands_fuzz_tests \
+  pending-tx-sanity_fuzz_tests \
 "
 
 # only libfuzzer can run the slow to start ones
