@@ -10,4 +10,6 @@ sanitizers:
   - address
 architectures:
   - x86_64
+coverage_extra_args: >
+  -ignore-filename-regex=.*/rustc/.*
 base_os_version: ubuntu-24-04
