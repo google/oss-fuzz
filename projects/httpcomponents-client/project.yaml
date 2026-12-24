@@ -9,3 +9,4 @@ vendor_ccs:
 - patrice.salathe@code-intelligence.com
 - yakdan@code-intelligence.com
 - yoshi.weber@gmail.com
+base_os_version: ubuntu-24-04

@@ -27,6 +27,10 @@ rm -f $OUT/fuzz_mdb_seed_corpus.zip $OUT/fuzz_sql_seed_corpus.zip
 zip -j $OUT/fuzz_mdb_seed_corpus.zip ../mdbtestdata/data/*.mdb ../mdbtestdata/data/*.accdb
 zip -j $OUT/fuzz_sql_seed_corpus.zip ../mdbtestdata/data/*.mdb ../mdbtestdata/data/*.accdb
 
+rm -f $OUT/fuzz_mdb_seed_corpus.zip $OUT/fuzz_write_seed_corpus.zip
+zip -j $OUT/fuzz_mdb_seed_corpus.zip ../mdbtestdata/data/*.mdb ../mdbtestdata/data/*.accdb
+zip -j $OUT/fuzz_write_seed_corpus.zip ../mdbtestdata/data/*.mdb ../mdbtestdata/data/*.accdb
+
 cd src/fuzz
 make fuzz_mdb
 cp fuzz_mdb $OUT/fuzz_mdb
@@ -35,3 +39,6 @@ cp fuzz_mdb $OUT/fuzz_mdb
 make fuzz_sql
 cp fuzz_sql $OUT/fuzz_sql
 
+# fuzz_write exercises the row-write/round-trip paths
+make fuzz_write
+cp fuzz_write $OUT/fuzz_write

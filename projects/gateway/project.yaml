@@ -10,3 +10,4 @@ fuzzing_engines:
 sanitizers:
   - address
 
+base_os_version: ubuntu-24-04
