@@ -462,7 +462,8 @@ function generate_html {
   mkdir -p "$output_dir/$PLATFORM"
 
   local llvm_cov_args="-instr-profile=$profdata $objects $LLVM_COV_COMMON_ARGS"
-  llvm-cov show -format=html -output-dir=$output_dir -Xdemangler rcfilt $llvm_cov_args
+  llvm-cov show -format=html -output-dir=$output_dir -Xdemangler rcfilt \
+      $BRANCH_COV_ARGS $llvm_cov_args
 
   # Export coverage summary in JSON format.
   local summary_file=$output_dir/$PLATFORM/summary.json
