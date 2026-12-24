@@ -15,12 +15,69 @@
 ################################################################################
 
 FROM gcr.io/oss-fuzz-base/base-builder:ubuntu-24-04
-RUN apt-get update && apt-get install -y make autoconf automake libtool cmake nasm
+
+# Needed tools
+RUN apt-get update && \
+    apt-get install -y \
+    make \
+    mercurial \
+    autoconf \
+    automake \
+    autopoint \
+    cmake \
+    libtool \
+    nasm \
+    pkg-config \
+    po4a \
+    python3-pip \
+    python3-setuptools \
+    python3-wheel \
+    ninja-build \
+    libgflags-dev \
+    yasm
+
+# Libtiff
 RUN git clone --depth 1 https://gitlab.com/libtiff/libtiff
+
+# Lerc
+RUN git clone --depth 1 https://github.com/Esri/lerc
+
+# Libdeflate
+RUN git clone --depth 1 https://github.com/ebiggers/libdeflate
+
+# OpenJPEG
+RUN git clone --depth 1 https://github.com/uclouvain/openjpeg openjpeg
+
+# WebP
+RUN git clone --depth 1 https://github.com/webmproject/libwebp
+
+# Zlib
 RUN git clone --depth 1 https://github.com/madler/zlib
+
+# XZ
+RUN git clone --depth 1 https://github.com/tukaani-project/xz
+
+# Zstd
+RUN git clone --depth 1 https://github.com/facebook/zstd
+
+# libjpeg-turbo
 RUN git clone --depth 1 https://github.com/libjpeg-turbo/libjpeg-turbo
-RUN git clone https://www.cl.cam.ac.uk/~mgk25/git/jbigkit
+
+# Libjxl
+RUN git clone --depth 1 https://github.com/libjxl/libjxl.git
+
+# Libjxl sub-repositories
+# Borrowed from projects/libjxl/Dockerfile
+RUN git -C libjxl submodule update --init --recommend-shallow \
+  third_party/brotli \
+  third_party/highway \
+  third_party/libjpeg-turbo \
+  third_party/skcms
+
+# JBIG-kit
+RUN git clone https://www.cl.cam.ac.uk/~mgk25/git/jbigkit # does not support shallow
+
 ADD https://lcamtuf.coredump.cx/afl/demo/afl_testcases.tgz afl_testcases.tgz
 ADD https://raw.githubusercontent.com/google/AFL/debe27037b9444bbf090a0ffbd5d24889bb887ae/dictionaries/tiff.dict tiff.dict
-WORKDIR libtiff
+WORKDIR $SRC/libtiff
 COPY build.sh run_tests.sh $SRC/
