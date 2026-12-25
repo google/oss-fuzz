@@ -15,7 +15,9 @@
 #
 ################################################################################
 
-cargo fuzz build --release --debug-assertions
+# The workspace release profile enables LTO, which breaks linking
+# with the sanitizer coverage instrumentation.
+CARGO_PROFILE_RELEASE_LTO=false cargo fuzz build --release --debug-assertions
 FUZZ_TARGET_OUTPUT_DIR=out/rust/x86_64-unknown-linux-gnu/release
 for f in fuzz/fuzz_targets/*.rs
 do
