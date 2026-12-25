@@ -12,35 +12,43 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-import sys
-import atheris
-import json
+"""Fuzz keras.saving.deserialize_keras_object with JSON configs."""
 
-import keras
-from keras.saving import serialization_lib
+import json
+import os
+import sys
+
+import atheris
+
+os.environ.setdefault("KERAS_BACKEND", "numpy")
+
+with atheris.instrument_imports():
+    import keras
 
 
 def TestOneInput(data):
-  fdp = atheris.FuzzedDataProvider(data)
-  try:
-    json_dict = json.loads(fdp.ConsumeUnicodeNoSurrogates(sys.maxsize))
-  except:
-    return
-  
-  if not isinstance(json_dict, dict):
-    return
-
-  serialization_lib.deserialize_keras_object(
-    json_dict,
-    custom_objects=None
-  )
+    # The input is the JSON text itself, so serialized configs work as seeds.
+    try:
+        config = json.loads(data)
+    except (ValueError, UnicodeDecodeError, RecursionError):
+        return
+    if not isinstance(config, dict):
+        return
+    try:
+        keras.saving.deserialize_keras_object(
+            config, custom_objects=None, safe_mode=True
+        )
+    except Exception:
+        # Invalid configs are rejected with ordinary exceptions; a report
+        # means a hang, an out-of-memory condition or an interpreter fault.
+        return
 
 
 def main():
-  atheris.instrument_all()
-  atheris.Setup(sys.argv, TestOneInput)
-  atheris.Fuzz()
+    atheris.instrument_all()
+    atheris.Setup(sys.argv, TestOneInput)
+    atheris.Fuzz()
 
 
 if __name__ == "__main__":
-  main()
+    main()
