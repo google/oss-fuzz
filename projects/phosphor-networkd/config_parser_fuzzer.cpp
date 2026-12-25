@@ -15,13 +15,55 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 #include "config_parser.hpp"
+#include "dns_updater.hpp"
 #include "util.hpp"
+
+#include <unistd.h>
 
 #include <cstddef>
 #include <cstdint>
-#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <string>
 #include <string_view>
-#include <unistd.h>
+
+namespace
+{
+
+namespace fs = std::filesystem;
+
+struct ConfigScratchDir
+{
+    fs::path dir;
+    fs::path inFile;
+    fs::path outFile;
+    fs::path dnsOutFile;
+
+    ConfigScratchDir()
+    {
+        std::error_code ec;
+        fs::path root = "/tmp";
+        if (fs::is_directory("/dev/shm", ec) &&
+            ::access("/dev/shm", W_OK | X_OK) == 0)
+        {
+            root = "/dev/shm";
+        }
+        dir = root / ("pnd_cfg_fuzz_" + std::to_string(::getpid()));
+        fs::remove_all(dir, ec);
+        fs::create_directories(dir, ec);
+        inFile = dir / "in.network";
+        outFile = dir / "out.network";
+        dnsOutFile = dir / "resolv.conf";
+    }
+
+    ~ConfigScratchDir()
+    {
+        std::error_code ec;
+        fs::remove_all(dir, ec);
+    }
+};
+
+} // namespace
 
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
 {
@@ -30,26 +72,22 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
         return 0;
     }
 
-    char temp_file[] = "/tmp/fuzz_conf_XXXXXX";
-    int fd = mkstemp(temp_file);
-    if (fd < 0)
-    {
-        return 0;
-    }
+    static const ConfigScratchDir scratch;
 
-    ssize_t written = write(fd, data, size);
-    close(fd);
-    if (written < 0)
     {
-        unlink(temp_file);
-        return 0;
+        std::ofstream ofs(scratch.inFile, std::ios::binary | std::ios::trunc);
+        if (!ofs)
+        {
+            return 0;
+        }
+        ofs.write(reinterpret_cast<const char*>(data),
+                  static_cast<std::streamsize>(size));
     }
 
     try
     {
-        phosphor::network::config::Parser parser(temp_file);
+        phosphor::network::config::Parser parser(scratch.inFile);
 
-        // Inspect parser state
         (void)parser.getFileExists();
         (void)parser.getFilename();
         (void)parser.getWarnings();
@@ -63,6 +101,9 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
         (void)parser.map.getValueStrings("Match", "Name");
         (void)parser.map.getValueStrings("Network", "DHCP");
         (void)parser.map.getValueStrings("DHCP", "ClientIdentifier");
+        (void)parser.map.getValueStrings("Network", "DNS");
+        (void)parser.map.getValueStrings("Network", "NTP");
+        (void)parser.map.getValueStrings("Network", "Domains");
 
         // Exercise network util config queries
         (void)phosphor::network::getIPv6AcceptRA(parser);
@@ -88,28 +129,43 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
         (void)phosphor::network::getDHCPProp(
             parser, phosphor::network::DHCPType::v6, "UseDomains");
 
-        // Round-trip write and re-parse test
-        char out_file[] = "/tmp/fuzz_conf_out_XXXXXX";
-        int out_fd = mkstemp(out_file);
-        if (out_fd >= 0)
+        // Round-trip write (both overloads) and re-parse test
+        try
         {
-            close(out_fd);
-            try
-            {
-                parser.writeFile(out_file);
-                phosphor::network::config::Parser re_parser(out_file);
-            }
-            catch (...)
-            {
-            }
-            unlink(out_file);
+            parser.writeFile(scratch.outFile);
+            parser.writeFile();
+            phosphor::network::config::Parser re_parser(scratch.outFile);
+            (void)re_parser.getWarnings();
         }
+        catch (...)
+        {}
     }
     catch (...)
-    {
-    }
+    {}
 
-    unlink(temp_file);
+    // Exercise dns_updater.cpp on the same systemd-networkd config input.
+    try
+    {
+        phosphor::network::dns::updater::updateDNSEntries(scratch.inFile,
+                                                          scratch.dnsOutFile);
+    }
+    catch (...)
+    {}
+
+    // Also test missing-file path cleanly on short inputs.
+    if (size <= 4)
+    {
+        phosphor::network::config::Parser missing(scratch.dir / "missing.conf");
+        (void)missing.getFileExists();
+        (void)phosphor::network::getDHCPValue(missing);
+        try
+        {
+            phosphor::network::dns::updater::updateDNSEntries(
+                scratch.dir / "missing.conf", scratch.dnsOutFile);
+        }
+        catch (...)
+        {}
+    }
 
     // Direct string helper fuzzing
     std::string_view sv(reinterpret_cast<const char*>(data), size);
@@ -124,24 +180,21 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
         phosphor::network::config::KeyCheck{}(sv);
     }
     catch (...)
-    {
-    }
+    {}
 
     try
     {
         phosphor::network::config::SectionCheck{}(sv);
     }
     catch (...)
-    {
-    }
+    {}
 
     try
     {
         phosphor::network::config::ValueCheck{}(sv);
     }
     catch (...)
-    {
-    }
+    {}
 
     try
     {
@@ -151,8 +204,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
                                                         sv);
     }
     catch (...)
-    {
-    }
+    {}
 
     return 0;
 }

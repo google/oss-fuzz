@@ -1,9 +1,10 @@
+base_os_version: ubuntu-24-04
 homepage: "https://github.com/openbmc/pam-ipmi"
 language: c
 primary_contact: "javanlacerda@google.com"
 auto_ccs:
   - "pedroysb@google.com"
-  - "cloud-ti-fuzzing+bugs@google.com"
+  - "cloud-ti-fuzzing-external+bugs@google.com"
 fuzzing_engines:
   - libfuzzer
 sanitizers:

@@ -1,6 +1,8 @@
 homepage: "https://github.com/ZcashFoundation/zebra"
 language: rust
 primary_contact: "security@zfnd.org"
+auto_ccs:
+  - "conrado@zfnd.org"
 main_repo: "https://github.com/ZcashFoundation/zebra"
 fuzzing_engines:
   - libfuzzer
@@ -8,3 +10,6 @@ sanitizers:
   - address
 architectures:
   - x86_64
+coverage_extra_args: >
+  -ignore-filename-regex=.*/rustc/.*
+base_os_version: ubuntu-24-04

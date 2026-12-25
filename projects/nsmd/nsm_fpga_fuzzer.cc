@@ -120,6 +120,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
             (void)nsm_fpga_encode_xfer_header(&id, station, opcode, argument, enc_rec);
 
             struct nsm_fpga_grant grant = {id.epoch, id.session, id.generation};
+            (void)nsm_fpga_plan_identity(&grant, id.sequence);
             struct nsm_fpga_step steps[NSM_FPGA_PLAN_MAX_STEPS] = {};
             (void)nsm_fpga_plan_control(&map->window, &grant, opcode, id.sequence, argument, steps);
             (void)nsm_fpga_plan_word_compact(
@@ -187,7 +188,23 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
                     (void)nsm_fpga_compare_holds(
                         &rule->valid_if, item_buf.data(), item_buf.size(),
                         group_buf.data(), group_buf.size(), word_val);
+                    (void)nsm_fpga_compare_holds(
+                        &rule->run_if, item_buf.data(), item_buf.size(),
+                        group_buf.data(), group_buf.size(), word_val);
+                    (void)nsm_fpga_commands_valid(
+                        map, rule->commands, rule->command_count);
                 }
+                if (part->group_count > 0) {
+                    const struct nsm_fpga_group* grp =
+                        &part->groups[rule_sel % part->group_count];
+                    (void)nsm_fpga_commands_valid(
+                        map, grp->setup, grp->setup_count);
+                }
+            }
+            (void)nsm_fpga_poll_satisfied(station_sel % 4, word_val, word_val ^ 1u);
+            if (!item_buf.empty()) {
+                (void)nsm_fpga_xfer_argument(
+                    part_sel, item_buf.data(), std::min<size_t>(item_buf.size(), 3));
             }
             break;
         }
@@ -206,7 +223,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
             nsm_fpga_run_begin_round(&run);
             nsm_fpga_run_begin_item(&run);
 
-            switch (job_sel % 5) {
+            switch (job_sel % 6) {
                 case 0: {
                     if (map->part_count > 0) {
                         const struct nsm_fpga_part* part = map->parts[part_sel % map->part_count];
@@ -230,6 +247,17 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
                 case 4:
                     nsm_fpga_run_activate(&run, 1 + (arg % 16));
                     break;
+                case 5: {
+                    if (map->part_count > 0) {
+                        const struct nsm_fpga_part* part = map->parts[part_sel % map->part_count];
+                        if (part->group_count > 0) {
+                            const struct nsm_fpga_group* grp =
+                                &part->groups[rule_sel % part->group_count];
+                            nsm_fpga_run_rows(&run, grp->setup, grp->setup_count);
+                        }
+                    }
+                    break;
+                }
             }
 
             for (int step_iter = 0; step_iter < 32; ++step_iter) {

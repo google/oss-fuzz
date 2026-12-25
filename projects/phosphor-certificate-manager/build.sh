@@ -15,52 +15,89 @@
 #
 ################################################################################
 
-# Disable C99 extension warning in C++ (triggered by SD_BUS_ERROR_NULL in systemd headers)
-export CXXFLAGS="$CXXFLAGS -Wno-c99-extensions"
+SRC_DIR=$SRC/phosphor-certificate-manager
+BUILD_DIR=$WORK/build
+rm -rf "$BUILD_DIR"
+mkdir -p "$BUILD_DIR"
 
-# Download subprojects (only top-level ones)
-meson subprojects download
+# Generate config.h from upstream config.h.in (matching meson.options defaults).
+sed \
+    -e 's|@authority_limit@|10|g' \
+    -e 's|@authorities_list_name@|trust_bundle|g' \
+    -e 's|@staging_dir@|/tmp/pcm-staging|g' \
+    -e 's|@allow_expired@|true|g' \
+    "$SRC_DIR/config.h.in" > "$BUILD_DIR/config.h"
 
-# Reset subprojects if they exist (for local rebuilding)
-if [ -d subprojects/sdbusplus ]; then git -C subprojects/sdbusplus checkout -- .; fi
-if [ -d subprojects/stdplus ]; then git -C subprojects/stdplus checkout -- .; fi
+# Add an ODR-safe friend declaration so csr_and_ca_fuzzer can exercise
+# Manager::generateCSRHelper() directly in-process without fork().
+if ! grep -q 'friend struct CsrFuzzAccessor;' "$SRC_DIR/certs_manager.hpp"; then
+    sed -i '0,/^  private:/s//  public:\n    friend struct CsrFuzzAccessor;\n  private:/' \
+        "$SRC_DIR/certs_manager.hpp"
+fi
 
-# Apply patch to meson.build and meson.options to enable fuzzing
-git apply $SRC/meson.patch
+COMMON_INCLUDES=(
+    -I"$BUILD_DIR"
+    -I"$SRC/pcm_shims"
+    -I"$SRC_DIR"
+    -I"$SRC_DIR/bmc-vmi-ca"
+)
 
-# Copy fuzzer files into the source tree
-mkdir -p fuzzing
-cp $SRC/parse_cert_fuzzer.cpp fuzzing/
-cp $SRC/fuzzing_meson.build fuzzing/meson.build
+COMPILE_FLAGS=(
+    $CXXFLAGS
+    -std=c++23
+    "${COMMON_INCLUDES[@]}"
+)
 
-# Clean build directory
-rm -rf builddir
+compile_obj() {
+    local src="$1"
+    local obj="$BUILD_DIR/$(basename "${src%.*}").o"
+    $CXX "${COMPILE_FLAGS[@]}" -c "$src" -o "$obj"
+}
 
-# Configure the project with Meson (this will download nested subprojects like stdplus)
-meson setup builddir \
-    -Dfuzzing=enabled \
-    -Dfuzzing_engine="$LIB_FUZZING_ENGINE" \
-    -Dtests=disabled \
-    -Dallow-expired=enabled \
-    -Dwerror=false \
-    -Ddefault_library=static \
-    --buildtype=debugoptimized
+compile_obj "$SRC_DIR/x509_utils.cpp"
+compile_obj "$SRC_DIR/certificate.cpp"
+compile_obj "$SRC_DIR/certs_manager.cpp"
+compile_obj "$SRC_DIR/csr.cpp"
+compile_obj "$SRC_DIR/watch.cpp"
+compile_obj "$SRC_DIR/argument.cpp"
+compile_obj "$SRC_DIR/bmc-vmi-ca/ca_cert_entry.cpp"
+compile_obj "$SRC_DIR/bmc-vmi-ca/ca_certs_manager.cpp"
 
-# NOW patch the subprojects
-# Patch sdbusplus missing include
-sed -i '1s/^/#include <unistd.h>\n/' subprojects/sdbusplus/include/sdbusplus/event.hpp
+# Target 1: parse_cert_fuzzer (preserved name, expanded x509_utils coverage).
+$CXX "${COMPILE_FLAGS[@]}" \
+    "$SRC/parse_cert_fuzzer.cpp" \
+    "$BUILD_DIR/x509_utils.o" \
+    -o "$OUT/parse_cert_fuzzer" \
+    -lssl -lcrypto $LIB_FUZZING_ENGINE
 
-# Apply systemd compatibility patch to sdbusplus
-git -C subprojects/sdbusplus apply $SRC/sdbusplus.patch
+# Target 2: cert_manager_fuzzer (Manager + Certificate + Watch lifecycle).
+$CXX "${COMPILE_FLAGS[@]}" \
+    "$SRC/cert_manager_fuzzer.cpp" \
+    "$BUILD_DIR/x509_utils.o" \
+    "$BUILD_DIR/certificate.o" \
+    "$BUILD_DIR/certs_manager.o" \
+    "$BUILD_DIR/csr.o" \
+    "$BUILD_DIR/watch.o" \
+    -o "$OUT/cert_manager_fuzzer" \
+    -lssl -lcrypto $LIB_FUZZING_ENGINE
 
-# Apply libc++ compatibility patch to stdplus
-git -C subprojects/stdplus apply $SRC/stdplus.patch
+# Target 3: csr_and_ca_fuzzer (generateCSRHelper + CSR + bmc-vmi-ca + CLI).
+$CXX "${COMPILE_FLAGS[@]}" \
+    "$SRC/csr_and_ca_fuzzer.cpp" \
+    "$BUILD_DIR/x509_utils.o" \
+    "$BUILD_DIR/certificate.o" \
+    "$BUILD_DIR/certs_manager.o" \
+    "$BUILD_DIR/csr.o" \
+    "$BUILD_DIR/watch.o" \
+    "$BUILD_DIR/argument.o" \
+    "$BUILD_DIR/ca_cert_entry.o" \
+    "$BUILD_DIR/ca_certs_manager.o" \
+    -o "$OUT/csr_and_ca_fuzzer" \
+    -lssl -lcrypto $LIB_FUZZING_ENGINE
 
-# Build the fuzzer
-ninja -C builddir fuzzing/parse_cert_fuzzer
+for target in parse_cert_fuzzer cert_manager_fuzzer csr_and_ca_fuzzer; do
+    cp "$SRC/certs.dict" "$OUT/${target}.dict"
+done
 
-# Copy the fuzzer to $OUT
-cp builddir/fuzzing/parse_cert_fuzzer $OUT/
-
-# Package seed corpus
-zip -j $OUT/parse_cert_fuzzer_seed_corpus.zip $SRC/corpus/*
+# Generate rich seed corpora for all targets (including existing $SRC/corpus/*).
+python3 "$SRC/generate_seeds.py" "$OUT" "$SRC/corpus"

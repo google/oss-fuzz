@@ -105,7 +105,7 @@ make -j$(nproc) install
 
 cd $SRC/libvpx
 if [[ "$SANITIZER" == "memory" ]] || [[ "$FUZZING_ENGINE" == "centipede" ]]; then
-      LIBVPX_BUILD_ARGS="--disable-x86-asm"
+      LIBVPX_BUILD_ARGS="--target=generic-gnu"
 elif [[ "$ARCHITECTURE" == i386 ]]; then
       LIBVPX_BUILD_ARGS="--target=x86-linux-gcc"
 else

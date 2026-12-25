@@ -6,3 +6,4 @@ main_repo: "https://github.com/jakartaee/jsonp-api"
 sanitizers:
   - address
 vendor_ccs:
+base_os_version: ubuntu-24-04

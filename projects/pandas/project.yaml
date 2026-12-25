@@ -10,3 +10,4 @@ vendor_ccs:
 - david@adalogics.com
 - adam@adalogics.com
 - joe.lucas.0311@gmail.com
+base_os_version: ubuntu-24-04

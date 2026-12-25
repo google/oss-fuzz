@@ -15,117 +15,117 @@
 #
 ################################################################################
 
-# 1. Build Abseil-CPP from source
+rm -rf "$WORK/abseil_build" "$WORK/abseil_install" \
+       "$WORK/protobuf_build" "$WORK/protobuf_install" \
+       "$WORK/gen_proto" "$WORK/obj" "$WORK/libgpowerd.a"
+
+# 1. Build instrumented Abseil-CPP
 echo "Building Abseil..."
-mkdir -p $SRC/abseil-cpp/build
-cd $SRC/abseil-cpp/build
-cmake \
-  -DCMAKE_CXX_COMPILER=$CXX \
+cmake -S "$SRC/abseil-cpp" -B "$WORK/abseil_build" -G Ninja \
+  -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+  -DCMAKE_C_COMPILER="$CC" \
+  -DCMAKE_CXX_COMPILER="$CXX" \
+  -DCMAKE_C_FLAGS="$CFLAGS" \
   -DCMAKE_CXX_FLAGS="$CXXFLAGS" \
-  -DCMAKE_CXX_STANDARD=20 \
-  -DCMAKE_INSTALL_PREFIX=$SRC/abseil_install \
+  -DCMAKE_CXX_STANDARD=23 \
+  -DABSL_PROPAGATE_CXX_STD=ON \
   -DBUILD_TESTING=OFF \
-  ..
-make -j$(nproc) install
+  -DCMAKE_INSTALL_PREFIX="$WORK/abseil_install"
+cmake --build "$WORK/abseil_build" --target install
 
-# 2. Build Protobuf from source
-echo "Building Protobuf..."
-mkdir -p $SRC/protobuf/build
-cd $SRC/protobuf/build
-cmake \
-  -DCMAKE_CXX_COMPILER=$CXX \
+# 2. Build instrumented Protobuf runtime (using pre-built host protoc)
+echo "Building Protobuf runtime..."
+cmake -S "$SRC/protobuf" -B "$WORK/protobuf_build" -G Ninja \
+  -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+  -DCMAKE_C_COMPILER="$CC" \
+  -DCMAKE_CXX_COMPILER="$CXX" \
+  -DCMAKE_C_FLAGS="$CFLAGS" \
   -DCMAKE_CXX_FLAGS="$CXXFLAGS" \
-  -DCMAKE_CXX_STANDARD=20 \
+  -DCMAKE_CXX_STANDARD=23 \
   -Dprotobuf_BUILD_TESTS=OFF \
-  -DCMAKE_INSTALL_PREFIX=$SRC/protobuf_install \
-  ..
-make -j$(nproc) install
+  -Dprotobuf_BUILD_PROTOC_BINARIES=OFF \
+  -DWITH_PROTOC=/opt/protoc_host/bin/protoc \
+  -Dprotobuf_ABSL_PROVIDER=package \
+  -DCMAKE_PREFIX_PATH="$WORK/abseil_install" \
+  -DCMAKE_INSTALL_PREFIX="$WORK/protobuf_install"
+cmake --build "$WORK/protobuf_build" --target install
 
-# Go back to gpowerd directory
-cd $SRC/gpowerd
+# 3. Generate C++ protobuf sources directly from upstream Edition 2023/2024 protos
+cd "$SRC/gpowerd"
+mkdir -p "$WORK/gen_proto" "$WORK/obj"
+/opt/protoc_host/bin/protoc \
+  --cpp_out="$WORK/gen_proto" \
+  -Iproto \
+  -I/opt/protoc_host/include \
+  proto/*.proto
 
-# Translate Protobuf Editions (2023) to proto2
-python3 $SRC/translate_protos.py
-
-# Fix compatibility issues in source files
-# Convert absl::string_view to std::string for set_message in convert_proto.cc
-sed -i 's/status.message()/std::string(status.message())/g' convert_proto.cc
-
-# Convert absl::string_view to std::string for map find() in action_validation.cc
-sed -i 's/find(node_entity_tag)/find(std::string(node_entity_tag))/g' action_validation.cc
-
-# Fix absl::StrFormat of absl::Time in action_validation.cc
-python3 -c "
-import re
-with open('action_validation.cc', 'r') as f:
-  content = f.read()
-content = re.sub(
-    r'timeout = %v\",\s*start_time \+ max_timeout',
-    'timeout = %s\",\n                      absl::FormatTime(start_time + max_timeout)',
-    content
+COMMON_INCLUDES=(
+  "-I$SRC/gpowerd"
+  "-I$SRC/gpowerd/bmc"
+  "-I$WORK/gen_proto"
+  "-I$SRC/gpowerd_shims"
+  "-I$WORK/abseil_install/include"
+  "-I$WORK/protobuf_install/include"
 )
-with open('action_validation.cc', 'w') as f:
-  f.write(content)
-"
 
-# Replace try_lock/unlock with WriterTryLock/WriterUnlock on absl::Mutex in state_updater.h
-sed -i 's/listeners_mutex_.try_lock()/listeners_mutex_.WriterTryLock()/g' state_updater.h
-sed -i 's/listeners_mutex_.unlock()/listeners_mutex_.WriterUnlock()/g' state_updater.h
+GPOWERD_SRCS=(
+  "$WORK"/gen_proto/*.pb.cc
+  "$SRC/gpowerd/action_context.cc"
+  "$SRC/gpowerd/action_validation.cc"
+  "$SRC/gpowerd/callback_manager.cc"
+  "$SRC/gpowerd/condition.cc"
+  "$SRC/gpowerd/convert_proto.cc"
+  "$SRC/gpowerd/daemon_context.cc"
+  "$SRC/gpowerd/disruption_manager.cc"
+  "$SRC/gpowerd/flight_record.cc"
+  "$SRC/gpowerd/monitor_task_runner.cc"
+  "$SRC/gpowerd/parse_text_proto.cc"
+  "$SRC/gpowerd/service_impl.cc"
+  "$SRC/gpowerd/state_merge.cc"
+  "$SRC/gpowerd/worker_pool.cc"
+  "$SRC/gpowerd/bmc/worker_pool_thread.cc"
+  "$SRC/gpowerd/bmc/peripheral_action.cc"
+  "$SRC/gpowerd/bmc/redfish_client.cc"
+  "$SRC/gpowerd/bmc/register_actions_bmc.cc"
+)
 
-# Add & to MutexLock calls in all C++ files (older Abseil MutexLock takes a pointer)
-sed -i 's/\(absl::\)\?MutexLock\s\+\([a-zA-Z0-9_]*\)\s*(\([^)]*\))/\1MutexLock \2(\&\3)/g' *.cc *.h
+# 4. Compile gPowerD library sources once into libgpowerd.a
+echo "Compiling gPowerD library..."
+PIDS=()
+for src in "${GPOWERD_SRCS[@]}"; do
+  base=$(basename "$src" .cc)
+  dir=$(basename "$(dirname "$src")")
+  obj="$WORK/obj/${dir}_${base}.o"
+  $CXX $CXXFLAGS -std=c++23 -DNDEBUG "${COMMON_INCLUDES[@]}" -c "$src" -o "$obj" &
+  PIDS+=($!)
+done
+for pid in "${PIDS[@]}"; do
+  wait "$pid"
+done
+ar rcs "$WORK/libgpowerd.a" "$WORK"/obj/*.o
 
-# Use ShortDebugString() for protobuf messages in absl::StrCat in condition.cc
-sed -i 's/Abort condition matched: ", condition/Abort condition matched: ", condition.ShortDebugString()/g' condition.cc
-sed -i 's/Unknown timeout type: ", condition/Unknown timeout type: ", condition.ShortDebugString()/g' condition.cc
-sed -i 's/Unknown condition type: ", condition/Unknown condition type: ", condition.ShortDebugString()/g' condition.cc
-
-# Compile protobufs using the newly built protoc
-$SRC/protobuf_install/bin/protoc --cpp_out=. -Iproto proto/*.proto
-
-# Get compiler and linker flags for OpenSSL (system library, C-based so no ABI issue)
 OPENSSL_FLAGS=$(pkg-config --cflags --libs openssl)
 
-# Compile action_validation_fuzzer
-$CXX $CXXFLAGS -std=c++20 \
-  -I. \
-  -Iproto \
-  -Ibmc \
-  -I$SRC/gpowerd_shims \
-  -I$SRC/abseil_install/include \
-  -I$SRC/protobuf_install/include \
-  *.pb.cc \
-  action_validation.cc \
-  condition.cc \
-  state_merge.cc \
-  convert_proto.cc \
-  daemon_context.cc \
-  callback_manager.cc \
-  $SRC/action_validation_fuzzer.cc \
-  -o $OUT/action_validation_fuzzer \
-  $LIB_FUZZING_ENGINE \
-  $SRC/protobuf_install/lib/libprotobuf.a \
-  -Wl,--start-group $SRC/abseil_install/lib/libabsl_*.a -Wl,--end-group \
-  $OPENSSL_FLAGS
+# 5. Compile and link each fuzzer target
+for f in "$SRC"/*_fuzzer.cc; do
+  name=$(basename "$f" .cc)
+  echo "Building $name..."
+  $CXX $CXXFLAGS -std=c++23 -DNDEBUG \
+    "${COMMON_INCLUDES[@]}" \
+    "-I$SRC" \
+    "$f" \
+    "$WORK/libgpowerd.a" \
+    -o "$OUT/$name" \
+    $LIB_FUZZING_ENGINE \
+    -Wl,--start-group \
+    "$WORK/protobuf_install/lib/libprotobuf.a" \
+    "$WORK"/protobuf_install/lib/libutf8_*.a \
+    "$WORK"/abseil_install/lib/libabsl_*.a \
+    -Wl,--end-group \
+    $OPENSSL_FLAGS \
+    -lpthread
+  cp "$SRC/gpowerd.dict" "$OUT/${name}.dict"
+done
 
-# Compile condition_fuzzer
-$CXX $CXXFLAGS -std=c++20 \
-  -I. \
-  -Iproto \
-  -Ibmc \
-  -I$SRC/gpowerd_shims \
-  -I$SRC/abseil_install/include \
-  -I$SRC/protobuf_install/include \
-  *.pb.cc \
-  action_validation.cc \
-  condition.cc \
-  state_merge.cc \
-  convert_proto.cc \
-  daemon_context.cc \
-  callback_manager.cc \
-  $SRC/condition_fuzzer.cc \
-  -o $OUT/condition_fuzzer \
-  $LIB_FUZZING_ENGINE \
-  $SRC/protobuf_install/lib/libprotobuf.a \
-  -Wl,--start-group $SRC/abseil_install/lib/libabsl_*.a -Wl,--end-group \
-  $OPENSSL_FLAGS
+# 6. Generate structured seed corpora
+python3 "$SRC/generate_seeds.py" "$OUT"

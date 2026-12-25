@@ -80,6 +80,7 @@ This configuration file stores project metadata. The following attributes are su
 - [primary_contact](#primary)
 - [auto_ccs](#auto_ccs)
 - [main_repo](#main_repo)
+- [base_os_version](#base_os_version)
 - [vendor_ccs](#vendor) (optional)
 - [sanitizers](#sanitizers) (optional)
 - [architectures](#architectures) (optional)
@@ -111,7 +112,16 @@ The primary contact and list of other contacts to be CCed. Each person listed ge
 tracker. If you're a primary or a CC, you'll need to use a [Google account](https://support.google.com/accounts/answer/176347?hl=en) to get full access. ([why?]({{ site.baseurl }}/faq/#why-do-you-require-a-google-account-for-authentication)).
 
 ### main_repo {#main_repo}
-Path to source code repository hosting the code, e.g. `https://path/to/main/repo.git`. 
+Path to source code repository hosting the code, e.g. `https://path/to/main/repo.git`.
+
+### base_os_version {#base_os_version}
+The Ubuntu base image version used to build and run the project's fuzz targets. All new projects must use `ubuntu-24-04`:
+
+```yaml
+base_os_version: ubuntu-24-04
+```
+
+This value must match the tag specified on the `FROM` line in the project's `Dockerfile` (for example, `:ubuntu-24-04`).
 
 ### vendor_ccs (optional) {#vendor}
 The list of vendor email addresses that are downstream consumers of the project and want access to
@@ -231,16 +241,16 @@ being shared.
 This configuration file defines the Docker image for your project. Your [build.sh](#buildsh) script will be executed in inside the container you define.
 For most projects, the image is simple:
 ```docker
-FROM gcr.io/oss-fuzz-base/base-builder       # base image with clang toolchain
-RUN apt-get update && apt-get install -y ... # install required packages to build your project
-RUN git clone <git_url> <checkout_dir>       # checkout all sources needed to build your project
-WORKDIR <checkout_dir>                       # current directory for the build script
-COPY build.sh fuzzer.cc $SRC/                # copy build script and other fuzzer files in src dir
+FROM gcr.io/oss-fuzz-base/base-builder:ubuntu-24-04 # base image with clang toolchain
+RUN apt-get update && apt-get install -y ...        # install required packages to build your project
+RUN git clone <git_url> <checkout_dir>              # checkout all sources needed to build your project
+WORKDIR <checkout_dir>                              # current directory for the build script
+COPY build.sh fuzzer.cc $SRC/                       # copy build script and other fuzzer files in src dir
 ```
 In the above example, the git clone will check out the source to `$SRC/<checkout_dir>`.
 
 Depending on your project's language, you will use a different base image,
-for instance `FROM gcr.io/oss-fuzz-base/base-builder-go` for golang.
+for instance `FROM gcr.io/oss-fuzz-base/base-builder-go:ubuntu-24-04` for golang.
 
 For an example, see
 [expat/Dockerfile](https://github.com/google/oss-fuzz/tree/master/projects/expat/Dockerfile)
