@@ -84,11 +84,14 @@ fi
 # Coverage builds: compile_python_fuzzer prepends a stub containing real Python
 # statements (import atexit, import coverage ...) before each fuzzer file.
 # Any 'from __future__' import then appears after those statements and causes
-# SyntaxError. Strip them from the in-container copies only.
+# SyntaxError. Strip them from the in-container copies only. Annotations are
+# then evaluated at import time, so names imported under TYPE_CHECKING must
+# exist at run time too.
 if [[ "$SANITIZER" == "coverage" ]]; then
   find "$SRC/onnx/onnx/fuzz" -maxdepth 1 -name 'fuzz_*.py' -print0 | \
     while IFS= read -r -d '' f; do
-      sed -i '/^from __future__ import/d' "$f"
+      sed -i -e '/^from __future__ import/d' \
+        -e 's/^if TYPE_CHECKING:$/if True:/' "$f"
     done
 fi
 
