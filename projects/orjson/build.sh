@@ -52,7 +52,12 @@ cp /tmp/pyobject.rs.orig "$KEY_FILE"
 
 python3 -m pip install --force-reinstall --no-deps .
 for fuzzer in $(find "$SRC" -maxdepth 1 -name 'fuzz_*.py' ! -name 'fuzz_loads_keycache.py'); do
-  compile_python_fuzzer "$fuzzer"
+  args=()
+  if [[ "$fuzzer" == *numpy* ]]; then
+    # Imported by numpy's C code, where PyInstaller does not see it.
+    args+=(--hidden-import=numpy._core._exceptions)
+  fi
+  compile_python_fuzzer "$fuzzer" "${args[@]}"
 done
 
 cp "$SRC"/*.options "$OUT/"
