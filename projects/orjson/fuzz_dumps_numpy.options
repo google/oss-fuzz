@@ -1,0 +1,3 @@
+[libfuzzer]
+len_control = 0
+max_len = 256
