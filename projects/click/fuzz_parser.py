@@ -16,32 +16,36 @@ import sys
 import atheris
 
 import click
-from click.parser import OptionParser
 from click import exceptions
 
 
 def TestOneInput(data):
   fdp = atheris.FuzzedDataProvider(data)
 
-  # Create a parser we can fuzz.
+  # Create a command whose parser we can fuzz.
   # This can be extended further by creating logic that will create arbitrary
-  # parser.
-  ctx = click.Context(click.Command("fuzz"))
-  parser = OptionParser(ctx)
-  click.Option("+z", is_flag=True).add_to_parser(parser, ctx)
-  click.Option("-b", is_flag=False).add_to_parser(parser, ctx)
-  click.Option("+c", multiple=fdp.ConsumeBool()).add_to_parser(parser, ctx)
-  click.Option("-d", default="abc").add_to_parser(parser, ctx)
-  click.Option("+e", type=int).add_to_parser(parser, ctx)
-  click.Option("-f", type=click.Choice(["option1", "option2"])).add_to_parser(parser, ctx)
-  click.Option("!g", type=click.Choice(["option1", "option2"])).add_to_parser(parser, ctx)
-  click.Option("!h", default="abcd").add_to_parser(parser, ctx)
-  
+  # options.
+  cmd = click.Command(
+      "fuzz",
+      add_help_option=False,
+      params=[
+          click.Option(["+z"], is_flag=True),
+          click.Option(["-b"], is_flag=False),
+          click.Option(["+c"], multiple=fdp.ConsumeBool()),
+          click.Option(["-d"], default="abc"),
+          click.Option(["+e"], type=int),
+          click.Option(["-f"], type=click.Choice(["option1", "option2"])),
+          click.Option(["!g"], type=click.Choice(["option1", "option2"])),
+          click.Option(["!h"], default="abcd"),
+      ],
+  )
+  ctx = click.Context(cmd)
+
   args = []
   for idx in range(fdp.ConsumeIntInRange(1, 15)):
     args.append(fdp.ConsumeUnicodeNoSurrogates(64))
   try:
-    parser.parse_args(args)
+    cmd.parse_args(ctx, args)
   except exceptions.ClickException:
     pass
 
