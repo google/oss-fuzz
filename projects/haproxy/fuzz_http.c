@@ -204,7 +204,7 @@ static void fuzz_misc(const uint8_t *data, size_t size) {
 
 	/* qvalue parsing */
 	const char *end = NULL;
-	http_parse_qvalue(buf, &end);
+	http_parse_qvalue(buf, buf + size, &end);
 
 	/* ETag comparison: split input in half */
 	if (size >= 4) {

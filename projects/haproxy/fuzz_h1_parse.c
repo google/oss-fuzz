@@ -34,9 +34,9 @@
  * response parsing modes, maximizing code coverage.
  */
 
+#include <haproxy/global.h>
 #include <haproxy/h1.h>
 #include <haproxy/http-hdr.h>
-#include <haproxy/global.h>
 
 #include <stdint.h>
 #include <string.h>
