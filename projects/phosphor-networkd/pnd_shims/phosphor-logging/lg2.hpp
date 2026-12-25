@@ -19,6 +19,17 @@
 namespace lg2
 {
 
+struct flag
+{
+    constexpr flag operator|(flag) const noexcept
+    {
+        return {};
+    }
+};
+
+inline constexpr flag bin{}, dec{}, field8{}, field16{}, field32{}, field64{},
+    floating{}, hex{}, signed_val{}, str{}, unsigned_val{};
+
 template <typename... Args>
 inline void emergency(const char*, Args&&...)
 {}
