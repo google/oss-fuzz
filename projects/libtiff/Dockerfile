@@ -34,6 +34,7 @@ RUN apt-get update && \
     python3-wheel \
     ninja-build \
     libgflags-dev \
+    xutils-dev \
     yasm
 
 # Libtiff
@@ -62,6 +63,9 @@ RUN git clone --depth 1 https://github.com/facebook/zstd
 
 # libjpeg-turbo
 RUN git clone --depth 1 https://github.com/libjpeg-turbo/libjpeg-turbo
+
+# Little-CMS
+RUN git clone --depth 1 https://github.com/mm2/Little-CMS
 
 # Libjxl
 RUN git clone --depth 1 https://github.com/libjxl/libjxl.git
