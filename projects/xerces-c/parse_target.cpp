@@ -1,4 +1,5 @@
 /*
+# Copyright 2019 Google LLC
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -20,7 +21,7 @@
 #include "xercesc/parsers/SAXParser.hpp"
 #include "xercesc/util/OutOfMemoryException.hpp"
 
-using namespace xercesc_3_2;
+using namespace XERCES_CPP_NAMESPACE;
 
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t *Data, size_t Size) {
     parseInMemory(Data, Size);
