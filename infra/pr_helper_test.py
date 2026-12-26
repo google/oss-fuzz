@@ -555,6 +555,82 @@ class GetProjectsPathTest(unittest.TestCase):
     self.assertEqual(pr_helper._parse_project_yaml('main_repo: x'), {})
 
 
+def _commit(login, email, verified=True):
+  """Builds a PR commit entry as returned by the pulls/N/commits endpoint."""
+  return {
+      'sha': 'a' * 40,
+      'commit': {
+          'author': {
+              'name': 'someone',
+              'email': email,
+          },
+          'verification': {
+              'verified': verified,
+              'reason': 'valid' if verified else 'unsigned',
+          },
+      },
+      'author': {
+          'login': login
+      } if login else None,
+  }
+
+
+class GetAuthorEmailTest(unittest.TestCase):
+  """Verify the author email comes from a commit GitHub attributed to them."""
+
+  def setUp(self):
+    self.env_patcher = mock.patch.dict(os.environ, {
+        'PRAUTHOR': 'attacker',
+        'GITHUBTOKEN': 'test-token',
+        'PRNUMBER': '42',
+    })
+    self.env_patcher.start()
+    self.handler = pr_helper.GithubHandler()
+
+  def tearDown(self):
+    self.env_patcher.stop()
+
+  @mock.patch('pr_helper.requests.get')
+  def test_rejects_commit_attributed_to_another_account(self, mock_get):
+    """A commit carrying someone else's address yields no author email."""
+    mock_get.side_effect = [
+        _FakeResponse(404, {}),
+        _FakeResponse(200, [_commit('curl-maintainer', 'maintainer@curl.se')]),
+    ]
+    self.assertEqual(self.handler.get_author_email(), (False, None))
+
+  @mock.patch('pr_helper.requests.get')
+  def test_rejects_commit_with_unlinked_email(self, mock_get):
+    """An address GitHub could not map to any account is not the author's."""
+    mock_get.side_effect = [
+        _FakeResponse(404, {}),
+        _FakeResponse(200, [_commit(None, 'maintainer@curl.se')]),
+    ]
+    self.assertEqual(self.handler.get_author_email(), (False, None))
+
+  @mock.patch('pr_helper.requests.get')
+  def test_uses_first_commit_attributed_to_pr_author(self, mock_get):
+    """Commits by other accounts are skipped, the author's own is used."""
+    mock_get.side_effect = [
+        _FakeResponse(404, {}),
+        _FakeResponse(200, [
+            _commit('curl-maintainer', 'maintainer@curl.se'),
+            _commit('attacker', 'attacker@example.com', verified=False),
+        ]),
+    ]
+    self.assertEqual(self.handler.get_author_email(),
+                     (False, 'attacker@example.com'))
+
+  @mock.patch('pr_helper.requests.get')
+  def test_public_profile_email_is_still_used(self, mock_get):
+    """The public profile address short circuits the commit lookup."""
+    mock_get.side_effect = [
+        _FakeResponse(200, {'email': 'attacker@example.com'}),
+    ]
+    self.assertEqual(self.handler.get_author_email(),
+                     (True, 'attacker@example.com'))
+
+
 class MainFailClosedTest(unittest.TestCase):
   """Verify main() never fails open on empty, error, or mixed PRs."""
 
@@ -699,6 +775,28 @@ class MainFailClosedTest(unittest.TestCase):
     self.assertEqual(env_vars['IS_INTERNAL'], 'False')
     self.assertEqual(handler.get_project_yaml.call_count,
                      pr_helper.MAX_PROJECTS)
+
+  @mock.patch('pr_helper.requests.get')
+  def test_main_fails_closed_on_spoofed_commit_author(self, mock_get):
+    """A PR carrying the primary contact's address is not marked ready."""
+    project_yaml = base64.b64encode(
+        b'primary_contact: maintainer@curl.se\n').decode('ascii')
+    mock_get.side_effect = [
+        _FakeResponse(404, {}),
+        _FakeResponse(200, [{
+            'filename': 'projects/curl/build.sh'
+        }]),
+        _FakeResponse(404, {}),
+        _FakeResponse(200, [_commit('curl-maintainer', 'maintainer@curl.se')]),
+        _FakeResponse(200, {'content': project_yaml}),
+        _FakeResponse(404, {}),
+        _FakeResponse(404, {}),
+    ]
+    pr_helper.main()
+    env_vars = self._read_env()
+    self.assertEqual(env_vars['IS_READY_FOR_MERGE'], 'False')
+    self.assertNotIn('primary contact', env_vars['MESSAGE'])
+    self.assertIn('new contributor', env_vars['MESSAGE'])
 
   @mock.patch('pr_helper.requests.get')
   def test_main_survives_malformed_explicit_yaml_tags_in_pr(self, mock_get):
