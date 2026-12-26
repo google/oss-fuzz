@@ -21,7 +21,8 @@
 # with the sanitizer flags from the environment:
 python3 setup.py install --minimal \
     --with-modules --with-client \
-    --with-rencodeplus --with-lz4 --with-brotli --with-zstd --with-websockets
+    --with-rencodeplus --with-lz4 --with-brotli --with-zstd --with-websockets \
+    --with-server --with-rfb --with-rdp --with-http --with-argb --with-mmap
 
 # PyInstaller cannot see the modules imported by the Cython extensions
 # (including their shared runtime), or the lazily loaded codecs:
