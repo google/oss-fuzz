@@ -341,6 +341,44 @@ class IsKnownContributorTest(unittest.TestCase):
     self.assertFalse(pr_helper.is_known_contributor(content,
                                                     'user@example.com'))
 
+  def test_null_cc_sections(self):
+    """A bare `vendor_ccs:` or `auto_ccs:` (null) does not raise."""
+    content = pr_helper._parse_project_yaml(
+        b'primary_contact: "other@example.com"\nvendor_ccs:\nauto_ccs:\n')
+    self.assertIsNone(content['vendor_ccs'])
+    self.assertFalse(pr_helper.is_known_contributor(content,
+                                                    'user@example.com'))
+
+  def test_string_cc_section_needs_whole_address(self):
+    """A string-valued CC section is not substring-matched."""
+    content = {
+        'primary_contact': 'other@example.com',
+        'vendor_ccs': 'alice@example.com, bob@example.com',
+        'auto_ccs': 'carol@example.com',
+    }
+    for email in ('e@example.com', '@', 'a', 'bob@example.com'):
+      self.assertFalse(pr_helper.is_known_contributor(content, email), email)
+    self.assertTrue(pr_helper.is_known_contributor(content,
+                                                   'carol@example.com'))
+
+  def test_non_string_entries_ignored(self):
+    """Non-string list entries neither match nor raise."""
+    content = {
+        'primary_contact': None,
+        'vendor_ccs': [None, 5, {
+            'a': 'b'
+        }],
+        'auto_ccs': ['user@example.com']
+    }
+    self.assertTrue(pr_helper.is_known_contributor(content, 'user@example.com'))
+    self.assertFalse(pr_helper.is_known_contributor(content, '5'))
+
+  def test_empty_email(self):
+    """An empty or missing email never matches."""
+    content = {'primary_contact': '', 'auto_ccs': ['']}
+    self.assertFalse(pr_helper.is_known_contributor(content, ''))
+    self.assertFalse(pr_helper.is_known_contributor(content, None))
+
 
 class _FakeResponse:
   """Minimal HTTP response stub for GithubHandler tests."""
@@ -729,6 +767,78 @@ class MainFailClosedTest(unittest.TestCase):
       self.assertEqual(env_vars['IS_INTERNAL'], 'False')
       self.assertIn('outside `projects/`', env_vars['MESSAGE'])
       self.assertIn('`main_repo` is missing', env_vars['MESSAGE'])
+
+
+@mock.patch.dict(os.environ, {
+    'PRAUTHOR': 'external-user',
+    'GITHUBTOKEN': 'test-token',
+    'PRNUMBER': '7',
+})
+class GithubResponseHandlingTest(unittest.TestCase):
+  """Verify GithubHandler copes with empty or failing API responses."""
+
+  @mock.patch('pr_helper.requests.get')
+  def test_pull_request_number_for_commit_without_pr(self, mock_get):
+    """A commit with no associated pull request returns None."""
+    mock_get.return_value = _FakeResponse(200, [])
+    self.assertIsNone(pr_helper.GithubHandler().get_pull_request_number('a'))
+
+  @mock.patch('pr_helper.requests.get')
+  def test_pull_request_number(self, mock_get):
+    """The first associated pull request number is returned."""
+    mock_get.return_value = _FakeResponse(200, [{'number': 123}])
+    self.assertEqual(pr_helper.GithubHandler().get_pull_request_number('a'),
+                     123)
+    self.assertEqual(mock_get.call_args.kwargs['timeout'],
+                     pr_helper.REQUEST_TIMEOUT_SECONDS)
+
+  @mock.patch('pr_helper.requests.get')
+  def test_pull_request_number_request_error(self, mock_get):
+    """A network error returns None."""
+    mock_get.side_effect = pr_helper.requests.Timeout()
+    self.assertIsNone(pr_helper.GithubHandler().get_pull_request_number('a'))
+
+  @mock.patch('pr_helper.requests.get')
+  def test_author_email_with_no_commits(self, mock_get):
+    """No public email and an empty commit list return (False, None)."""
+    mock_get.side_effect = [
+        _FakeResponse(200, {'email': None}),
+        _FakeResponse(200, []),
+    ]
+    self.assertEqual(pr_helper.GithubHandler().get_author_email(),
+                     (False, None))
+
+  @mock.patch('pr_helper.requests.get')
+  def test_author_email_request_error(self, mock_get):
+    """A network error returns (False, None)."""
+    mock_get.side_effect = pr_helper.requests.ConnectionError()
+    self.assertEqual(pr_helper.GithubHandler().get_author_email(),
+                     (False, None))
+
+  @mock.patch('pr_helper.requests.get')
+  def test_author_email_from_commit(self, mock_get):
+    """The first commit's author email and verification flag are used."""
+    mock_get.side_effect = [
+        _FakeResponse(404),
+        _FakeResponse(200, [{
+            'commit': {
+                'author': {
+                    'email': 'user@example.com'
+                },
+                'verification': {
+                    'verified': True
+                }
+            }
+        }]),
+    ]
+    self.assertEqual(pr_helper.GithubHandler().get_author_email(),
+                     (True, 'user@example.com'))
+
+  @mock.patch('pr_helper.requests.get')
+  def test_maintainers_request_error(self, mock_get):
+    """A network error yields no maintainers instead of raising."""
+    mock_get.side_effect = pr_helper.requests.Timeout()
+    self.assertFalse(pr_helper.GithubHandler().is_author_internal_member())
 
 
 if __name__ == '__main__':
