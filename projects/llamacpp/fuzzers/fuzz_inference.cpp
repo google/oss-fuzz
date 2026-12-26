@@ -66,7 +66,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
       // Now time to do inference.
       llama_context_params ctx_params =
           common_context_params_to_llama(params);
-      llama_context *ctx = llama_new_context_with_model(model, ctx_params);
+      llama_context *ctx = llama_init_from_model(model, ctx_params);
       if (ctx != NULL) {
           /*
         std::vector<llama_token> tokens_list;
