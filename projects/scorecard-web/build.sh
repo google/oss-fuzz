@@ -15,5 +15,15 @@
 #
 ################################################################################
 
-compile_native_go_fuzzer_v2 github.com/ossf/scorecard-webapp/app/server FuzzVerifyWorkflow FuzzVerifyWorkflow
-compile_native_go_fuzzer_v2 github.com/ossf/scorecard-webapp/app/server FuzzExtractCertInfo FuzzLoadCertificates
+goroot=$(go env GOROOT)
+gomodcache=$(go env GOMODCACHE)
+if [[ "$goroot" == "$gomodcache"* ]]; then
+  tmp_go=$(mktemp -d)
+  cp -r "$goroot/." "$tmp_go"
+  export GOROOT="$tmp_go"
+  export PATH="$tmp_go/bin:$PATH"
+  export GOTOOLCHAIN=local
+fi
+
+compile_native_go_fuzzer_v2 github.com/ossf/scorecard-infra/api/app/server FuzzVerifyWorkflow FuzzVerifyWorkflow
+compile_native_go_fuzzer_v2 github.com/ossf/scorecard-infra/api/app/server FuzzExtractCertInfo FuzzLoadCertificates

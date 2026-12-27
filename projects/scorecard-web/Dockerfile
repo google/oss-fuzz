@@ -15,7 +15,13 @@
 ################################################################################
 
 FROM gcr.io/oss-fuzz-base/base-builder-go:ubuntu-24-04
-RUN git clone --depth 1 https://github.com/ossf/scorecard-webapp
+RUN git clone --depth 1 https://github.com/ossf/scorecard-infra
+
+RUN go_version=$(awk '/^go / {print $2}' /src/scorecard-infra/go.mod) && \
+    git clone --depth 1 --branch v2 https://github.com/AdamKorcz/go-118-fuzz-build /tmp/go-118-fuzz-build-rebuild && \
+    cd /tmp/go-118-fuzz-build-rebuild && \
+    GOTOOLCHAIN=go${go_version} go build -o /root/go/bin/go-118-fuzz-build_v2 . && \
+    rm -rf /tmp/go-118-fuzz-build-rebuild
 
 COPY build.sh $SRC
-WORKDIR $SRC/scorecard-webapp/app/server
+WORKDIR $SRC/scorecard-infra/api/app/server
