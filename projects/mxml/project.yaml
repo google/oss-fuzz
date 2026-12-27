@@ -1,0 +1,8 @@
+homepage: "https://www.msweet.org/mxml"
+language: c
+primary_contact: "security@msweet.org"
+main_repo: "https://github.com/michaelrsweet/mxml.git"
+sanitizers:
+  - address
+  - undefined
+  - memory
