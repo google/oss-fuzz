@@ -19,8 +19,9 @@ FROM gcr.io/oss-fuzz-base/base-builder:ubuntu-24-04
 RUN	apt-get update && \
 	apt-get install -y libncurses-dev libtinfo6 libtool make pkgconf libidn2-0-dev libsqlite3-dev
 
-RUN git clone --depth 1 https://github.com/neomutt/neomutt
-RUN git clone --depth 1 https://github.com/neomutt/corpus-address
+RUN	git clone --depth 1 https://github.com/neomutt/neomutt && \
+	git clone --depth 1 https://github.com/neomutt/corpus-address && \
+	git clone --depth 1 https://github.com/neomutt/corpus-cli
 
 WORKDIR neomutt
 COPY build.sh $SRC/
