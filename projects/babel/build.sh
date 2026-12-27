@@ -14,6 +14,8 @@
 # limitations under the License.
 #
 ################################################################################
+# The CLDR data is not in git, and Babel's build hook fails without it.
+python3 scripts/download_import_cldr.py
 pip3 install .
 # Build fuzzers in $OUT.
 for fuzzer in $(find $SRC -name 'fuzz_*.py'); do
