@@ -31,7 +31,7 @@ BUILD_CLASSPATH=$(echo $ALL_JARS | xargs printf -- "$OUT/%s:"):$JAZZER_API_PATH
 # All .jar and .class files lie in the same directory as the fuzzer at runtime.
 RUNTIME_CLASSPATH=$(echo $ALL_JARS | xargs printf -- "\$this_dir/%s:"):\$this_dir
 
-cp -r $JAVA_HOME $OUT/
+rsync -aL --exclude=src.zip "$JAVA_HOME/" "$OUT/$(basename "$JAVA_HOME")/"
 
 for fuzzer in $(find $SRC -maxdepth 1 -name '*Fuzzer.java')
 do
