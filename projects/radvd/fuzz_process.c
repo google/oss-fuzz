@@ -56,6 +56,9 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
     addr_ll.s6_addr[0] = 0xfe;
     addr_ll.s6_addr[1] = 0x80;
     iface.props.if_addr = addr_ll;
+    // Normally set by setup_iface(). send_ra() needs them in netlink builds.
+    iface.props.if_addr_rasrc = &iface.props.if_addr;
+    iface.props.max_ra_option_size = 1280 - 40;
     
     struct sockaddr_in6 addr;
     memset(&addr, 0, sizeof(addr));

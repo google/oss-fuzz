@@ -22,13 +22,29 @@ make -j$(nproc)
 # Compile harnesses
 $CC $CFLAGS -I. -c $SRC/fuzz_config.c -o fuzz_config.o
 $CC $CFLAGS -I. -c $SRC/fuzz_process.c -o fuzz_process.o
+$CC $CFLAGS -I. -DHAVE_CONFIG_H -c $SRC/fuzz_send_ra.c -o fuzz_send_ra.o
 
 # Objects to link against
 # We exclude radvd.o (main), radvdump.o (main), log.o (mocked)
 OBJS="util.o interface.o device-common.o device-linux.o privsep-linux.o recv.o socket.o send.o timer.o"
+# netlink.o only exists when configure detects netlink
+if [ -f netlink.o ]; then OBJS="$OBJS netlink.o"; fi
 
 # fuzz_config
 $CXX $CXXFLAGS $LIB_FUZZING_ENGINE fuzz_config.o libradvd-parser.a $OBJS -l:libbsd.a -o $OUT/fuzz_config
 
 # fuzz_process
-$CXX $CXXFLAGS $LIB_FUZZING_ENGINE fuzz_process.o process.o $OBJS /usr/lib/x86_64-linux-gnu/libbsd.a -o $OUT/fuzz_process
+$CXX $CXXFLAGS $LIB_FUZZING_ENGINE fuzz_process.o process.o $OBJS -l:libbsd.a -o $OUT/fuzz_process
+
+# fuzz_send_ra (includes send.c, so send.o is not linked)
+$CXX $CXXFLAGS $LIB_FUZZING_ENGINE fuzz_send_ra.o libradvd-parser.a process.o ${OBJS/send.o/} -l:libbsd.a -o $OUT/fuzz_send_ra
+
+# Dictionaries and seed corpora
+cp $SRC/radvd_conf.dict $OUT/fuzz_config.dict
+cp $SRC/radvd_conf.dict $OUT/fuzz_send_ra.dict
+zip -j $OUT/fuzz_config_seed_corpus.zip radvd.conf.example test/*.conf
+mkdir -p /tmp/send_seeds
+for f in radvd.conf.example test/*.conf; do
+  for c in 00 25 2c 6c ec; do (printf "\\x$c"; cat "$f") > /tmp/send_seeds/$(basename "$f").$c; done
+done
+zip -j $OUT/fuzz_send_ra_seed_corpus.zip /tmp/send_seeds/*
