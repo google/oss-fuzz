@@ -32,13 +32,16 @@ pushd build
     -DCMAKE_BUILD_TYPE=Release \
     -DENABLE_LINKTIME_OPTIMIZATION=OFF \
     -DBUILD_STATIC_LIBS=ON \
+    -DBUILD_TLS=ON \
     -DENABLE_FUZZ_TESTING=ON \
     -DFUZZ_REGRESSION_TESTS=OFF
   pushd c/tests/fuzz/
     VERBOSE=1 make -j $(nproc)
   popd
-  cp c/tests/fuzz/{fuzz-connection-driver,fuzz-message-decode} $OUT/
+  cp c/tests/fuzz/{fuzz-connection-driver,fuzz-frame-sasl,fuzz-message-decode,fuzz-proactor-loop,fuzz-tls-client,fuzz-url} $OUT/
 popd
 
 zip -j $OUT/fuzz-connection-driver_seed_corpus.zip c/tests/fuzz/fuzz-connection-driver/corpus/* c/tests/fuzz/fuzz-connection-driver/crash/*
 zip -j $OUT/fuzz-message-decode_seed_corpus.zip c/tests/fuzz/fuzz-message-decode/corpus/* c/tests/fuzz/fuzz-message-decode/crash/*
+zip -j $OUT/fuzz-frame-sasl_seed_corpus.zip c/tests/fuzz/fuzz-frame-sasl/corpus/*
+zip -j $OUT/fuzz-url_seed_corpus.zip c/tests/fuzz/fuzz-url/corpus/*
