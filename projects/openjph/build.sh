@@ -21,12 +21,24 @@ mkdir build/
 cd build/
 cmake $SRC/OpenJPH -DBUILD_SHARED_LIBS=OFF -DOJPH_BUILD_FUZZER=ON -DCMAKE_CXX_FLAGS="$CXXFLAGS" -DCMAKE_C_FLAGS="$CFLAGS"
 make -j$(nproc)
-cp fuzzing/ojph_expand_fuzz_target $OUT
-cp fuzzing/ojph_compress_fuzz_target $OUT
+
+# Install every built fuzz target (wildcard over the fuzzing build dir)
+cp fuzzing/ojph_*_fuzz_target $OUT/
+
+# Install every dictionary shipped with the targets
+cp fuzzing/*.dict $OUT/ 2>/dev/null || true
 
 # Build the seed corpora
 cd $SRC
-rm -f $OUT/ojph_expand_fuzz_target_seed_corpus.zip
-zip -j $OUT/ojph_expand_fuzz_target_seed_corpus.zip jp2k_test_codestreams/openjph/*.j2c
-rm -f $OUT/ojph_compress_fuzz_target_seed_corpus.zip
-zip -j $OUT/ojph_compress_fuzz_target_seed_corpus.zip $SRC/OpenJPH/fuzzing/seed_corpus/ojph_compress_fuzz_target/w128_h128_b2_79_b3_09.bin
+rm -f $OUT/*_seed_corpus.zip
+
+# Stock seed shipped with the encode target (upstream repository)
+[ -f $SRC/OpenJPH/fuzzing/seed_corpus/ojph_compress_fuzz_target/w128_h128_b2_79_b3_09.bin ] && \
+  zip -j $OUT/ojph_compress_fuzz_target_seed_corpus.zip \
+      $SRC/OpenJPH/fuzzing/seed_corpus/ojph_compress_fuzz_target/w128_h128_b2_79_b3_09.bin || true
+
+# Every fuzz target receives the full .j2c corpus of the corpus repository
+for b in $OUT/ojph_*_fuzz_target; do
+  t=$(basename "$b")
+  zip -j $OUT/${t}_seed_corpus.zip jp2k_test_codestreams/openjph/*.j2c || true
+done
