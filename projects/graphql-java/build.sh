@@ -22,6 +22,10 @@ cp -r jdk-17 $OUT/
 JAVA_HOME=$OUT/jdk-17
 PATH=$JAVA_HOME/bin:$PATH
 
+wget https://download.java.net/openjdk/jdk25/ri/openjdk-25+36_linux-x64_bin.tar.gz -O openjdk-25.tar.gz
+tar -zxf openjdk-25.tar.gz
+rm -f openjdk-25.tar.gz
+
 # Add task for copy dependency jars
 echo "
 task copyToLib(type: Copy) {
@@ -31,10 +35,12 @@ task copyToLib(type: Copy) {
 
 # Gradle build with gradle wrapper
 rm -rf $HOME/.gradle/caches/
-./gradlew clean build shadowJar copyToLib -x test -x javadoc -x sources
-./gradlew --stop
+JAVA_HOME=$PWD/jdk-25 PATH=$PWD/jdk-25/bin:$PATH \
+  ./gradlew :clean :build :shadowJar :copyToLib -x test -x javadoc -x sources
+JAVA_HOME=$PWD/jdk-25 PATH=$PWD/jdk-25/bin:$PATH ./gradlew --stop
 
-cp "./build/libs/$(basename ./build/tmp/jar/*.jar)" $OUT/graphql-java.jar
+FINAL_JAR=$(find ./build/libs -maxdepth 1 -type f -name 'graphql-java-*.jar' ! -name '*-jcstress.jar' | head -n 1)
+cp "$FINAL_JAR" $OUT/graphql-java.jar
 
 ALL_JARS="graphql-java.jar"
 
