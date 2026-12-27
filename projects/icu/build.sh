@@ -49,8 +49,8 @@ for fuzzer in $FUZZERS; do
   file=${fuzzer:${#FUZZER_PATH}+1}
   $CXX $CXXFLAGS \
     $fuzzer -o $OUT/${file/.cpp/} locale_util.o \
-    -I$SRC/icu/icu4c/source/common -I$SRC/icu/icu4c/source/i18n -L$WORK/icu/lib \
-    $LIB_FUZZING_ENGINE -licui18n -licuuc -licutu -licudata
+    -I$SRC/icu/icu4c/source/common -I$SRC/icu/icu4c/source/i18n -I$SRC/icu/icu4c/source/tools/toolutil -L$WORK/icu/lib \
+    $LIB_FUZZING_ENGINE -licutu -licui18n -licuuc -licudata
 done
 
 # Assumes that all seed files end with '*_fuzzer_seed_corpus.txt'.
@@ -58,6 +58,15 @@ CORPUS=$SRC/icu/icu4c/source/test/fuzzer/*_fuzzer_seed_corpus.txt
 for corpus in $CORPUS; do
     zipfile=${corpus:${#FUZZER_PATH}+1}
     zip $OUT/${zipfile/.txt/.zip} $corpus
+done
+
+# Also zip multi-file seed corpora ('<fuzzer>_seed_corpus.d/' directories),
+# one libFuzzer seed per contained file.
+for dir in $SRC/icu/icu4c/source/test/fuzzer/*_fuzzer_seed_corpus.d; do
+    [ -d "$dir" ] || continue
+    zipfile=$(basename "$dir")
+    zipfile=${zipfile%.d}
+    zip -j $OUT/$zipfile.zip $dir/*
 done
 
 cp $SRC/icu/icu4c/source/test/fuzzer/*.dict  $OUT/
