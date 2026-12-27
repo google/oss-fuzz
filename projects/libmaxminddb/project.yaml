@@ -1,0 +1,22 @@
+homepage: "https://github.com/maxmind/libmaxminddb"
+language: c
+main_repo: "https://github.com/maxmind/libmaxminddb"
+
+# Official MaxMind org contact (from GitHub). Replace with the current
+# libmaxminddb maintainer if known.
+primary_contact: "support@maxmind.com"
+
+auto_ccs:
+  - "ancientpagoda@gmail.com"
+
+sanitizers:
+  - address
+  - undefined
+
+architectures:
+  - x86_64
+
+fuzzing_engines:
+  - libfuzzer
+  - afl
+  - honggfuzz
