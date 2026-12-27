@@ -50,7 +50,7 @@ printf '#define TESTS_SRC "/out/modules"\n#define TESTS_BIN "%s"\n' \
 for fuzzer in lys_parse_mem lyd_parse_mem_xml lyd_parse_mem_json lyd_parse_lyb \
     lyd_parse_schema_mount_xml yang_parse_module lys_parse_mem_yin lyd_eval_xpath \
     lyd_lyb_roundtrip lyd_cbor_roundtrip; do
-  $CC $CFLAGS -c ../tests/fuzz/${fuzzer}.c -I./libyang -I./compat -I./tests
+  $CC $CFLAGS -c ../tests/fuzz/${fuzzer}.c -I./include/libyang -I./compat -I./tests
   $CXX $CXXFLAGS $LIB_FUZZING_ENGINE ${fuzzer}.o -o $OUT/${fuzzer} \
     ./libyang.a ${static_pcre} ${static_cbor}
 
