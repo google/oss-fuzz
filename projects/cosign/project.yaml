@@ -4,7 +4,7 @@ main_repo: "https://github.com/sigstore/cosign"
 primary_contact: "security@sigstore.dev"
 auto_ccs:
   - lhinds@sigstore.dev
-  - hblauzvern@sigstore.dev
+  - steiza@sigstore.dev
   - bcallaway@sigstore.dev
   - kommendorkapten@sigstore.dev
   - santiagotorres@sigstore.dev
