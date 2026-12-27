@@ -22,6 +22,7 @@ RUN apt-get update && \
     make \
     mercurial \
     autoconf \
+    autoconf-archive \
     automake \
     autopoint \
     cmake \
