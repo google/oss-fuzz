@@ -18,17 +18,19 @@
 mv $SRC/{*.zip,*.dict} $OUT
 
 MAVEN_ARGS="-Djavac.src.version=15 -Djavac.target.version=15 -DskipTests"
+
+cd slf4j
+$MVN install $MAVEN_ARGS
+SLF4J_VERSION=$($MVN org.apache.maven.plugins:maven-help-plugin:3.2.0:evaluate \
+ -Dexpression=project.version -q -DforceStdout)
+cp "slf4j-api/target/slf4j-api-$SLF4J_VERSION.jar" "$OUT/slf4j.jar"
+cd ..
+
 $MVN package $MAVEN_ARGS
 CURRENT_VERSION=$($MVN org.apache.maven.plugins:maven-help-plugin:3.2.0:evaluate \
  -Dexpression=project.version -q -DforceStdout)
 cp "logback-core/target/logback-core-$CURRENT_VERSION.jar" "$OUT/logback-core.jar"
 cp "logback-classic/target/logback-classic-$CURRENT_VERSION.jar" "$OUT/logback-classic.jar"
-
-cd slf4j
-$MVN package $MAVEN_ARGS
-CURRENT_VERSION=$($MVN org.apache.maven.plugins:maven-help-plugin:3.2.0:evaluate \
- -Dexpression=project.version -q -DforceStdout)
-cp "slf4j-api/target/slf4j-api-$CURRENT_VERSION.jar" "$OUT/slf4j.jar"
 cd $SRC
 
 ALL_JARS="logback-core.jar logback-classic.jar slf4j.jar"
