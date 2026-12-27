@@ -1,4 +1,6 @@
 #!/bin/bash
+# Copyright 2019 Google LLC
+#
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
@@ -28,7 +30,7 @@ $CXX $CXXFLAGS $LIB_FUZZING_ENGINE -std=c++11 \
 if [[ $CFLAGS != *sanitize=memory* ]]; then
 	rm -rf genfiles && mkdir genfiles && LPM/external.protobuf/bin/protoc xml.proto --cpp_out=genfiles
 
-	$CXX $CXXFLAGS $LIB_FUZZING_ENGINE -DNDEBUG -std=c++14 \
+	$CXX $CXXFLAGS $LIB_FUZZING_ENGINE -DNDEBUG -std=c++17 \
 	        -I. -I xerces-c/src -Ixerces-c/build/src genfiles/xml.pb.cc xmlProtoConverter.cpp xerces_fuzz_common.cpp parse_target_proto.cpp \
 	        -I libprotobuf-mutator/ \
 	        -I genfiles \

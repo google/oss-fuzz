@@ -1,4 +1,5 @@
 /*
+# Copyright 2019 Google LLC
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -16,7 +17,7 @@
 */
 #include "xerces_fuzz_common.h"
 
-using namespace xercesc_3_2;
+using namespace XERCES_CPP_NAMESPACE;
 static bool initialized = false;
 
 void parseInMemory(const uint8_t *Data, size_t Size)
