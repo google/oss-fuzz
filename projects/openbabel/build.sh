@@ -20,6 +20,18 @@ sed -i 's/CMAKE_CXX_STANDARD 11/CMAKE_CXX_STANDARD 17/g' CMakeLists.txt
 
 # build project
 mkdir build && cd build
-cmake .. -DBUILD_SHARED=OFF -DBUILD_MIXED=ON
+cmake .. -DBUILD_SHARED=OFF -DBUILD_MIXED=ON -DWITH_STATIC_INCHI=ON
 make -j $(nproc)
 cp bin/fuzz* $OUT/
+
+# Stage the OpenBabel data directory next to the fuzz binaries
+if [ -d ../data ]; then
+  cp -r ../data $OUT/openbabel-data
+fi
+
+# Pack every harness corpus present in the branch into its seed zip
+for c in ../test/fuzz/corpus/*/; do
+  [ -d "$c" ] || continue
+  t=$(basename "$c")
+  (cd ../test/fuzz/corpus && zip -qr "$OUT/${t}_seed_corpus.zip" "$t")
+done

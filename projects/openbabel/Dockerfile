@@ -15,7 +15,7 @@
 ################################################################################
 
 FROM gcr.io/oss-fuzz-base/base-builder:ubuntu-24-04
-RUN apt-get update && apt install -y cmake
-RUN git clone --depth 1 https://github.com/openbabel/openbabel.git
+RUN apt-get update && apt install -y cmake rapidjson-dev zlib1g-dev libeigen3-dev
+RUN git clone --depth 1 --recurse-submodules https://github.com/openbabel/openbabel.git
 COPY *.sh $SRC/
 WORKDIR $SRC/openbabel
