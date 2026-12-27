@@ -80,7 +80,8 @@ RUN git -C libjxl submodule update --init --recommend-shallow \
   third_party/skcms
 
 # JBIG-kit
-RUN git clone https://www.cl.cam.ac.uk/~mgk25/git/jbigkit # does not support shallow
+RUN git clone https://www.cl.cam.ac.uk/~mgk25/git/jbigkit || \
+    git clone --depth 1 https://github.com/bobfriesenhahn/jbigkit.git
 
 ADD https://lcamtuf.coredump.cx/afl/demo/afl_testcases.tgz afl_testcases.tgz
 ADD https://raw.githubusercontent.com/google/AFL/debe27037b9444bbf090a0ffbd5d24889bb887ae/dictionaries/tiff.dict tiff.dict
