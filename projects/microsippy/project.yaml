@@ -1,0 +1,13 @@
+homepage: "https://github.com/sobomax/microsippy"
+main_repo: "https://github.com/sobomax/microsippy.git"
+primary_contact: "sobomax@sippysoft.com"
+language: c
+base_os_version: ubuntu-24-04
+sanitizers:
+  - address
+  - undefined
+fuzzing_engines:
+  - libfuzzer
+  - afl
+  - honggfuzz
+file_github_issue: True
