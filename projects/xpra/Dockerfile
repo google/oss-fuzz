@@ -20,7 +20,7 @@ FROM gcr.io/oss-fuzz-base/base-builder-python:ubuntu-24-04
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
         python3.12 python3.12-dev python3.12-venv \
-        pkg-config liblz4-dev libbrotli-dev libzstd-dev libxxhash-dev && \
+        pkg-config liblz4-dev libbrotli-dev libzstd-dev libxxhash-dev libva-dev && \
     rm -f /usr/lib/python3.12/EXTERNALLY-MANAGED && \
     update-alternatives --install /usr/local/bin/python3 python3 /usr/bin/python3.12 1 && \
     curl -sS https://bootstrap.pypa.io/get-pip.py | python3 && \

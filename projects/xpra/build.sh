@@ -47,3 +47,16 @@ for fuzzer in tests/fuzz/*_fuzzer.py; do
   compile_python_fuzzer $fuzzer $HIDDEN_IMPORTS
   zip -q -j $OUT/${fuzzer_basename}_seed_corpus.zip $WORK/corpus/$fuzzer_basename/*
 done
+
+# The libva header parsers are plain C and don't use the GPU,
+# but the fuzzer still links against libva.
+# Fuzzers run in a separate image which only gets the contents of $OUT,
+# so the shared libraries have to be copied there:
+mkdir -p $OUT/lib
+$CC $CFLAGS -I. $(pkg-config --cflags libva libva-drm) \
+    -c tests/fuzz/libva_parser_fuzzer.c -o $WORK/libva_parser_fuzzer.o
+$CXX $CXXFLAGS $WORK/libva_parser_fuzzer.o $LIB_FUZZING_ENGINE \
+    $(pkg-config --libs libva libva-drm) \
+    -Wl,--disable-new-dtags,-rpath,'$ORIGIN/lib' -o $OUT/libva_parser_fuzzer
+cp -L $(ldd $OUT/libva_parser_fuzzer | awk '/libva|libdrm/ {print $3}') $OUT/lib/
+zip -q -j $OUT/libva_parser_fuzzer_seed_corpus.zip $WORK/corpus/libva_parser_fuzzer/*
