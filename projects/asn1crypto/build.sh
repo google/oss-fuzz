@@ -20,3 +20,13 @@ pip3 install .
 for fuzzer in $(find $SRC -name 'fuzz_*.py'); do
   compile_python_fuzzer $fuzzer
 done
+
+# Seed fuzz_structures with the real-world certificates, keys, CRLs, CMS, OCSP
+# and TSP messages from the upstream test suite. Seeds are named by content
+# hash because several fixtures in different directories share a file name.
+mkdir -p $WORK/structures_seeds
+find $SRC/asn1crypto/tests/fixtures -type f ! -name '*.md' ! -name '*.txt' |
+  while read -r fixture; do
+    cp "$fixture" "$WORK/structures_seeds/$(sha1sum < "$fixture" | cut -d' ' -f1)"
+  done
+zip -jq $OUT/fuzz_structures_seed_corpus.zip $WORK/structures_seeds/*
