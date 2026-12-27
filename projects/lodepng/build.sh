@@ -20,6 +20,20 @@
 $CXX $CXXFLAGS -DLODEPNG_MAX_ALLOC=100000000 lodepng.cpp lodepng_fuzzer.cpp -o\
  $OUT/lodepng_fuzzer $LIB_FUZZING_ENGINE
 
+$CXX $CXXFLAGS -DLODEPNG_MAX_ALLOC=100000000 lodepng.cpp lodepng_encode_fuzzer.cc -o\
+ $OUT/lodepng_encode_fuzzer $LIB_FUZZING_ENGINE
+python3 gen_encode_seeds.py $OUT/lodepng_encode_fuzzer_seed_corpus.zip
+
+$CXX $CXXFLAGS -DLODEPNG_MAX_ALLOC=100000000 lodepng.cpp lodepng_decode_strict_fuzzer.cc -o\
+ $OUT/lodepng_decode_strict_fuzzer $LIB_FUZZING_ENGINE
+python3 gen_decode_seeds.py $OUT/lodepng_decode_strict_fuzzer_seed_corpus.zip
+cp lodepng_decode_strict_fuzzer.dict $OUT/
+
+$CXX $CXXFLAGS -DLODEPNG_MAX_ALLOC=100000000 lodepng.cpp lodepng_util.cpp lodepng_util_fuzzer.cc -o\
+ $OUT/lodepng_util_fuzzer $LIB_FUZZING_ENGINE
+python3 gen_icc_seeds.py $OUT/lodepng_util_fuzzer_seed_corpus.zip
+cp lodepng_util_fuzzer.dict $OUT/
+
 # copy seed corpus
 cp $SRC/lodepng_fuzzer_seed_corpus.zip $OUT/
 
