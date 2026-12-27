@@ -3,6 +3,7 @@ fuzzing_engines:
 homepage: https://github.com/jupyter-server/jupyter_server
 language: python
 main_repo: https://github.com/jupyter-server/jupyter_server
+primary_contact: "security@jupyter.org"
 sanitizers:
 - address
 - undefined
