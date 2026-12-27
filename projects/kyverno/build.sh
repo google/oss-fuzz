@@ -15,4 +15,7 @@
 #
 ################################################################################
 
+cd $SRC/kyverno
+go get github.com/AdamKorcz/go-118-fuzz-build/testing
+
 $SRC/kyverno/test/fuzz/oss_fuzz_build.sh
