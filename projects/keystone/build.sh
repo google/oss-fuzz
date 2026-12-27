@@ -38,3 +38,11 @@ do
     #TODO corpuses
     cp fuzz_asm.options $OUT/fuzz_$target.options
 done
+
+for pair in symres:symres symres_a64:symres_a64 symres_rv:symres_rv; do
+    d=${pair%%:*}
+    [ -f fuzz_$d.dict ] && cp fuzz_$d.dict $OUT/fuzz_$d.dict
+    [ -f fuzz_$d.options ] && cp fuzz_$d.options $OUT/fuzz_$d.options
+    [ -d seedcorpus/$d ] && python3 -c "import shutil; shutil.make_archive('/out/fuzz_${d}_seed_corpus', 'zip', root_dir='seedcorpus/${d}')"
+done
+
