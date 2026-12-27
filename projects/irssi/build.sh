@@ -22,6 +22,10 @@ fuzz_targets=(
     src/fe-fuzz/server-fuzz
     src/fe-fuzz/irc/core/event-get-params-fuzz
     src/fe-fuzz/fe-common/core/theme-load-fuzz
+    src/fe-fuzz/dcc-fuzz
+    src/fe-fuzz/scram-fuzz
+    src/fe-fuzz/lib-config/config-roundtrip-fuzz
+    src/fe-fuzz/fe-common/core/completion-fuzz
 )
 
 if [ "$FUZZING_ENGINE" = honggfuzz ]; then
