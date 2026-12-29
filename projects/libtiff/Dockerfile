@@ -41,6 +41,9 @@ RUN apt-get update && \
 # Libtiff
 RUN git clone --depth 1 https://gitlab.com/libtiff/libtiff
 
+# Google Brotli
+RUN git clone --depth 1 https://github.com/google/brotli.git
+
 # Lerc
 RUN git clone --depth 1 https://github.com/Esri/lerc
 
@@ -74,9 +77,7 @@ RUN git clone --depth 1 https://github.com/libjxl/libjxl.git
 # Libjxl sub-repositories
 # Borrowed from projects/libjxl/Dockerfile
 RUN git -C libjxl submodule update --init --recommend-shallow \
-  third_party/brotli \
   third_party/highway \
-  third_party/libjpeg-turbo \
   third_party/skcms
 
 # JBIG-kit
