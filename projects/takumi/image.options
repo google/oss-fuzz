@@ -1,5 +1,0 @@
-[libfuzzer]
-max_len = 262144
-timeout = 25
-rss_limit_mb = 2560
-dict = image.dict

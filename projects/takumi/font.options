@@ -1,4 +1,0 @@
-[libfuzzer]
-max_len = 524288
-timeout = 25
-rss_limit_mb = 2560
