@@ -22,6 +22,7 @@ RUN apt-get update && \
     make \
     mercurial \
     autoconf \
+    autoconf-archive \
     automake \
     autopoint \
     cmake \
@@ -34,10 +35,14 @@ RUN apt-get update && \
     python3-wheel \
     ninja-build \
     libgflags-dev \
+    xutils-dev \
     yasm
 
 # Libtiff
 RUN git clone --depth 1 https://gitlab.com/libtiff/libtiff
+
+# Google Brotli
+RUN git clone --depth 1 https://github.com/google/brotli.git
 
 # Lerc
 RUN git clone --depth 1 https://github.com/Esri/lerc
@@ -63,19 +68,21 @@ RUN git clone --depth 1 https://github.com/facebook/zstd
 # libjpeg-turbo
 RUN git clone --depth 1 https://github.com/libjpeg-turbo/libjpeg-turbo
 
+# Little-CMS
+RUN git clone --depth 1 https://github.com/mm2/Little-CMS
+
 # Libjxl
 RUN git clone --depth 1 https://github.com/libjxl/libjxl.git
 
 # Libjxl sub-repositories
 # Borrowed from projects/libjxl/Dockerfile
 RUN git -C libjxl submodule update --init --recommend-shallow \
-  third_party/brotli \
   third_party/highway \
-  third_party/libjpeg-turbo \
   third_party/skcms
 
 # JBIG-kit
-RUN git clone https://www.cl.cam.ac.uk/~mgk25/git/jbigkit # does not support shallow
+RUN git clone https://www.cl.cam.ac.uk/~mgk25/git/jbigkit || \
+    git clone --depth 1 https://github.com/bobfriesenhahn/jbigkit.git
 
 ADD https://lcamtuf.coredump.cx/afl/demo/afl_testcases.tgz afl_testcases.tgz
 ADD https://raw.githubusercontent.com/google/AFL/debe27037b9444bbf090a0ffbd5d24889bb887ae/dictionaries/tiff.dict tiff.dict
