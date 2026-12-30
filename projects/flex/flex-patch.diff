@@ -1,8 +1,8 @@
 diff --git a/src/main.c b/src/main.c
-index eb2c09f..bab11db 100644
+index 7f4a4e2..73077d1 100644
 --- a/src/main.c
 +++ b/src/main.c
-@@ -38,7 +38,7 @@
+@@ -43,7 +43,7 @@
  #include "tables.h"
  #include "parse.h"
  
@@ -11,7 +11,7 @@ index eb2c09f..bab11db 100644
  
  /* declare functions that have forward references */
  
-@@ -144,17 +144,18 @@ int flex_main (int argc, char *argv[])
+@@ -160,17 +160,18 @@ int flex_main (int argc, char *argv[])
  			fflush(stdout);
  			fclose(stdout);
  		}
@@ -32,7 +32,7 @@ index eb2c09f..bab11db 100644
  	}
  
  	flexinit (argc, argv);
-@@ -271,7 +272,7 @@ int flex_main (int argc, char *argv[])
+@@ -293,7 +294,7 @@ int flex_main (int argc, char *argv[])
  }
  
  /* Wrapper around flex_main, so flex_main can be built as a library. */
@@ -41,9 +41,9 @@ index eb2c09f..bab11db 100644
  {
  #if defined(ENABLE_NLS) && ENABLE_NLS
  #if HAVE_LOCALE_H
-@@ -293,7 +294,7 @@ void initialize_output_filters(void)
- 
- 	output_chain = filter_create_int(NULL, filter_tee_header, env.headerfilename);
+@@ -358,7 +359,7 @@ void initialize_output_filters(void)
+ 	output_chain = filter_create_int(NULL, filter_tee_header,
+ 					 cxx_header_file () ? NULL : env.headerfilename);
  	if ( !(m4 = getenv("M4"))) {
 -		m4 = M4;
 +		m4 = NULL;

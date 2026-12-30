@@ -34,7 +34,7 @@ mv ./src/flex-main.o /tmp/ || true
 mv ./src/libyywrap.o /tmp/ || true
 
 $CC $CFLAGS -c $SRC/fuzz-scanopt.c -I$SRC/flex/src
-$CC $CFLAGS -c src/scan.c -I$SRC/flex/src
+$CC $CFLAGS -c src/stage1scan.c -I$SRC/flex/src -o scan.o
 $CXX $CXXFLAGS $LIB_FUZZING_ENGINE ./fuzz-scanopt.o ./src/*.o -o $OUT/fuzz-scanopt scan.o
 
 $CC $CFLAGS -c $SRC/fuzz-main.c -I$SRC/flex/src
