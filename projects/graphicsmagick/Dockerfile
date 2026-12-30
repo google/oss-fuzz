@@ -21,6 +21,7 @@ RUN apt-get update && \
     apt-get install -y \
     mercurial \
     autoconf \
+    autoconf-archive \
     autopoint \
     cmake \
     libtool \
