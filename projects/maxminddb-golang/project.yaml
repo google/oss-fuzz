@@ -1,0 +1,9 @@
+homepage: "https://github.com/oschwald/maxminddb-golang"
+main_repo: "https://github.com/oschwald/maxminddb-golang"
+primary_contact: "oschwald@gmail.com"
+language: go
+fuzzing_engines:
+  - libfuzzer
+sanitizers:
+  - address
+base_os_version: ubuntu-24-04
