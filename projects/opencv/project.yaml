@@ -11,6 +11,9 @@ auto_ccs:
   - "vadim.pisarevsky@gmail.com"
   - "smorkalov.a.m@gmail.com"
   - "shiqi.yu@gmail.com"
+  - "abhishek@opencv.org"
+  - "gursimar@opencv.org"
+  - "spmallick@opencv.org"
 
 sanitizers:
   - address
