@@ -86,7 +86,14 @@ def _get_items(url, headers):
     assert len(keys) == 1, keys
     items_key = keys[0]
 
-    for item in response_json[items_key]:
+    items = response_json[items_key]
+    if not items:
+      # total_count can be larger than the number of items the API returns.
+      # Without this check the loop requests empty pages until it is rate
+      # limited.
+      break
+
+    for item in items:
       yield item
       item_num += 1
 
