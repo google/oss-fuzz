@@ -1,0 +1,9 @@
+base_os_version: ubuntu-24-04
+homepage: https://prebid.org/product-suite/prebidjs/
+main_repo: https://github.com/prebid/Prebid.js.git
+language: javascript
+primary_contact: pmccann@prebid.org
+fuzzing_engines:
+  - libfuzzer
+sanitizers:
+  - none
