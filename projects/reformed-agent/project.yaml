@@ -1,0 +1,9 @@
+homepage: "https://duguid.com.au/reformed-agent"
+main_repo: "https://github.com/yungSNAT/reformed-agent.git"
+language: rust
+primary_contact: "ryanduguidgmail@gmail.com"
+fuzzing_engines:
+  - libfuzzer
+sanitizers:
+  - address
+base_os_version: ubuntu-24-04
