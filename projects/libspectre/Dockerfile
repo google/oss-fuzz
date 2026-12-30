@@ -18,7 +18,7 @@ FROM gcr.io/oss-fuzz-base/base-builder:ubuntu-24-04
 
 
 RUN apt-get update && \
-    apt-get install -y pkg-config make automake libtool wget
+    apt-get install -y pkg-config make automake libtool wget meson ninja-build
 
 RUN git clone --depth 1 https://gitlab.freedesktop.org/libspectre/libspectre.git
 
