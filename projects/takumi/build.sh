@@ -15,5 +15,5 @@
 #
 ################################################################################
 
-# The build lives beside the fuzz targets.
-"$SRC/takumi/fuzz/oss-fuzz.sh"
+# The build, dictionaries and seeds live beside the fuzz targets.
+"$SRC/takumi/fuzz/build.sh"
