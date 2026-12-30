@@ -15,17 +15,21 @@
 #
 ################################################################################
 
+# Encoders that are off by default.
+options=(-Dencoder-ps=true -Dencoder-usac=true)
+
 # 1. Seed corpus. gen_corpus.py runs the faac CLI to make encoder-derived
 #    seeds, so build it once without sanitizer or fuzzer flags.
 (
   unset CFLAGS CXXFLAGS LDFLAGS
-  meson setup build-seed -Ddefault_library=static
+  meson setup build-seed -Ddefault_library=static "${options[@]}"
   ninja -C build-seed tests/fuzz/corpus.stamp
 )
 
 # 2. Instrumented harnesses. CFLAGS from OSS-Fuzz carry the sanitizer and
 #    -fsanitize=fuzzer-no-link; the fuzzing-engine option links the engine.
 meson setup build-fuzz \
+  "${options[@]}" \
   -Ddefault_library=static \
   -Db_lundef=false \
   -Db_lto=false \
@@ -37,7 +41,7 @@ for f in build-fuzz/tests/fuzz/fuzz_*; do
   name=$(basename "$f")
   cp "$f" "$OUT/"
   case $name in
-    fuzz_faac_encode|fuzz_faac_faad_pce) max_len=70000 ;;
+    fuzz_faac_encode|fuzz_faac_faad_pce|fuzz_faac_faad_usac) max_len=70000 ;;
     fuzz_faam_annexb) max_len=300000 ;;
     fuzz_frontend_wav) max_len=4096 ;;
     *) max_len=65536 ;;
