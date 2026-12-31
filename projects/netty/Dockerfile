@@ -14,7 +14,7 @@
 #
 ################################################################################
 
-FROM gcr.io/oss-fuzz-base/base-builder-jvm
+FROM gcr.io/oss-fuzz-base/base-builder-jvm:ubuntu-24-04
 
 RUN curl -L https://archive.apache.org/dist/maven/maven-3/3.6.3/binaries/apache-maven-3.6.3-bin.zip -o maven.zip && \
 unzip maven.zip -d $SRC/maven-3.6.3 && \
@@ -26,7 +26,7 @@ ENV MVN $SRC/maven-3.6.3/apache-maven-3.6.3/bin/mvn
 # additional build dependencies as documented in
 #   https://netty.io/wiki/setting-up-development-environment.html
 #
-RUN apt-get install -y autoconf automake libtool make tar \
+RUN apt-get update && apt-get install -y autoconf automake libtool make tar \
                   libaio-dev libssl-dev libapr1-dev \
                   lksctp-tools
 

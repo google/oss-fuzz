@@ -21,6 +21,7 @@ DEFAULT_LANGUAGE = 'c++'
 DEFAULT_SANITIZER = 'address'
 DEFAULT_ARCHITECTURE = 'x86_64'
 DEFAULT_ENGINE = 'libfuzzer'
+DEFAULT_BASE_OS_VERSION = 'ubuntu-24-04'
 LANGUAGES = [
     'c',
     'c++',

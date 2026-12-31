@@ -65,7 +65,7 @@ it to `LD_PRELOAD` if required.
 
 ### Dockerfile
 
-The Dockerfile should start by `FROM gcr.io/oss-fuzz-base/base-builder`.
+The Dockerfile should start by `FROM gcr.io/oss-fuzz-base/base-builder:ubuntu-24-04`.
 
 The OSS-Fuzz base Docker images come without any pre-installed
 components required for Lua fuzzing. Apart from that, you should

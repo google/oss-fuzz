@@ -18,10 +18,8 @@ sanitizers:
 #
 # [1] https://logging.apache.org/team-list.html
 # [2] https://google.github.io/oss-fuzz/getting-started/new-project-guide/#primary
-primary_contact: volkan@yazi.ci
+primary_contact: piotr.karwasz@gmail.com
 auto_ccs:
-  - piotr.karwasz@gmail.com
   - osfan6313@gmail.com
   - adam@adalogics.com
   - swebb2066@gmail.com
-

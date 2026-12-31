@@ -53,7 +53,7 @@ sanitizers:
 
 ### Dockerfile
 
-The Dockerfile should start by `FROM gcr.io/oss-fuzz-base/base-builder-swift`
+The Dockerfile should start by `FROM gcr.io/oss-fuzz-base/base-builder-swift:ubuntu-24-04`
 instead of using the simple base-builder
 
 ### build.sh

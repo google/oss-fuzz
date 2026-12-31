@@ -14,13 +14,24 @@
 #
 ################################################################################
 
-FROM gcr.io/oss-fuzz-base/base-builder
-RUN apt-get update && apt-get install -y libcryptsetup-dev libboost-dev
+FROM gcr.io/oss-fuzz-base/base-builder:ubuntu-24-04
+RUN apt-get update && apt-get install -y \
+    libcryptsetup-dev \
+    libboost-dev \
+    libssl-dev
 
 RUN git clone --depth 1 https://github.com/openbmc/estoraged.git estoraged
 
-COPY build.sh $SRC/
-COPY estoraged_fuzzer.cc $SRC/
+COPY build.sh \
+    fuzzer_stubs.hpp \
+    fuzzer_stubs.cc \
+    fuzzer_common.hpp \
+    estoraged_fuzzer.cc \
+    estoraged_luks_fuzzer.cc \
+    estoraged_config_fuzzer.cc \
+    generate_seeds.py \
+    estoraged.dict \
+    $SRC/
 COPY estoraged_shims $SRC/estoraged_shims
 
 WORKDIR $SRC

@@ -21,6 +21,7 @@ RUN apt-get update && \
     apt-get install -y \
     mercurial \
     autoconf \
+    autoconf-archive \
     autopoint \
     cmake \
     libtool \
@@ -106,6 +107,9 @@ RUN git clone --depth 1 https://github.com/mm2/Little-CMS
 # Bzip2
 RUN git clone --depth 1 https://gitlab.com/federicomenaquintero/bzip2.git
 
+# Google Brotli
+RUN git clone --depth 1 https://github.com/google/brotli.git
+
 # Jasper
 RUN git clone --depth 1 https://github.com/jasper-software/jasper
 
@@ -123,13 +127,12 @@ RUN git clone --depth 1 https://github.com/nih-at/libzip.git
 # Libjxl sub-repositories
 # Borrowed from projects/libjxl/Dockerfile
 RUN git -C libjxl submodule update --init --recommend-shallow \
-  third_party/brotli \
   third_party/highway \
-  third_party/libjpeg-turbo \
   third_party/skcms
 
 # JBIG-kit
-RUN git clone https://www.cl.cam.ac.uk/~mgk25/git/jbigkit # does not support shallow
+RUN git clone https://www.cl.cam.ac.uk/~mgk25/git/jbigkit || \
+    git clone --depth 1 https://github.com/bobfriesenhahn/jbigkit.git
 
 # libwmf
 RUN git clone --depth 1 https://github.com/caolanm/libwmf.git

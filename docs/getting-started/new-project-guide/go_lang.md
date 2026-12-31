@@ -84,7 +84,7 @@ sanitizers:
 
 ### Dockerfile
 
-The Dockerfile should start by `FROM gcr.io/oss-fuzz-base/base-builder-go`
+The Dockerfile should start by `FROM gcr.io/oss-fuzz-base/base-builder-go:ubuntu-24-04`
 
 The OSS-Fuzz builder image has the latest stable release of Golang installed. In
 order to install dependencies of your project, add `RUN git clone ...` command to

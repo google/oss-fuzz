@@ -15,43 +15,35 @@
 #
 ################################################################################
 
-# Specific C files to compile (excluding requester/mctp.c which depends on libmctp)
-LIBNSM_SRCS=(
-    "base.c"
-    "debug-token.c"
-    "device-capability-discovery.c"
-    "device-configuration.c"
-    "diagnostics.c"
-    "firmware-utils.c"
-    "network-ports.c"
-    "pci-links.c"
-    "platform-environmental.c"
-    "powersmoothing-powerprofile-api-v2.c"
-    "fpga/fpga-controller.c"
-    "fpga/fpga-maps.c"
-    "fpga/fpga-rules-lp30-dimm.c"
-    "fpga/fpga-rules-lp30-links.c"
-    "fpga/fpga-rules-lp30-optics.c"
-    "fpga/fpga-rules-lp30-pdb.c"
-    "fpga/fpga-rules-lp30-sdm.c"
-    "fpga/fpga-rules-lp30.c"
-    "fpga/fpga-run.c"
-    "fpga/fpga-tables.c"
+# Dynamically discover libnsm C sources (excluding requester/ which depends on
+# libmctp and test/) so newly added upstream files do not break the build.
+mapfile -t LIBNSM_SRCS < <(
+    find "$SRC/nsmd/libnsm" -name '*.c' \
+        -not -path '*/requester/*' \
+        -not -path '*/test/*' | sort
 )
+if [ ${#LIBNSM_SRCS[@]} -eq 0 ]; then
+    echo "ERROR: No libnsm C source files found" >&2
+    exit 1
+fi
 
-rm -f *.o
+rm -f *.o libnsm.a
 
-# Compile C library files
+# Compile C library files (flatten relative path into .o name to avoid collisions)
 for f in "${LIBNSM_SRCS[@]}"; do
-    $CC $CFLAGS -c "$SRC/nsmd/libnsm/$f" \
+    rel="${f#"$SRC/nsmd/libnsm/"}"
+    obj="${rel//\//_}"
+    obj="${obj%.c}.o"
+    $CC $CFLAGS -c "$f" \
         -DENABLE_SYSTEM_GUID \
         -DENABLE_GRACE_SPI_OPERATIONS \
         -I$SRC/nsmd \
         -I$SRC/nsmd/libnsm \
         -I$SRC/nsmd/libnsm/fpga \
         -I$SRC/nsmd/common \
-        -o "$(basename "$f" .c).o"
+        -o "$obj"
 done
+ar rcs libnsm.a *.o
 
 # Compile and link each C++ fuzzer harness into a separate executable
 for f in $SRC/decode_*_fuzzer.cc $SRC/nsm_*_fuzzer.cc; do
@@ -63,8 +55,8 @@ for f in $SRC/decode_*_fuzzer.cc $SRC/nsm_*_fuzzer.cc; do
         -I$SRC/nsmd/libnsm \
         -I$SRC/nsmd/libnsm/fpga \
         -I$SRC/nsmd/common \
-        *.o \
         "$f" \
+        libnsm.a \
         -o "$OUT/$name" \
         $LIB_FUZZING_ENGINE \
         -lm

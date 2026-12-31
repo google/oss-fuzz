@@ -150,6 +150,15 @@ build_fuzzer "cmPackageInfoReaderFuzzer" "cmPackageInfoReaderFuzzer.cxx"
 # 18. Generator expression evaluation fuzzer
 build_fuzzer "cmGeneratorExpressionEvalFuzzer" "cmGeneratorExpressionEvalFuzzer.cxx"
 
+# 19. Project-mode configure + generate cycle fuzzer
+build_fuzzer "cmConfigureGenerateFuzzer" "cmConfigureGenerateFuzzer.cxx"
+
+# 20. File API query/reply fuzzer
+build_fuzzer "cmFileAPIFuzzer" "cmFileAPIFuzzer.cxx"
+
+# 21. Qt autogen initializer fuzzer
+build_fuzzer "cmQtAutogenFuzzer" "cmQtAutogenFuzzer.cxx"
+
 # Build seed corpora
 echo "Building seed corpora..."
 
@@ -185,6 +194,9 @@ build_corpus "cmGccDepfileFuzzer" "corpus/depfile"
 build_corpus "cmFortranParserFuzzer" "corpus/fortran"
 build_corpus "cmPackageInfoReaderFuzzer" "corpus/cps"
 build_corpus "cmGeneratorExpressionEvalFuzzer" "corpus/genex_eval"
+build_corpus "cmConfigureGenerateFuzzer" "corpus/configure"
+build_corpus "cmFileAPIFuzzer" "corpus/fileapi"
+build_corpus "cmQtAutogenFuzzer" "corpus/autogen"
 # Note: No corpus/glob directory in upstream - glob patterns are simple strings
 
 # Copy dictionaries (cmFoo.dict -> cmFooFuzzer.dict)
@@ -207,5 +219,15 @@ for opts in *.options; do
         cp "$opts" "$OUT/"
     fi
 done
+
+# Ship CMake's own Modules/Templates in the install-tree layout so
+# cmConfigureGenerateFuzzer resolves CMAKE_ROOT at run time (the run
+# container has no /src): InitializeCMake finds <exe_dir>/share/cmake-X.Y.
+ver_major=$(sed -n 's/^#define CMake_VERSION_MAJOR \([0-9][0-9]*\)$/\1/p' "$CMAKE_BUILD/Source/cmVersionConfig.h")
+ver_minor=$(sed -n 's/^#define CMake_VERSION_MINOR \([0-9][0-9]*\)$/\1/p' "$CMAKE_BUILD/Source/cmVersionConfig.h")
+data_dir="$OUT/share/cmake-$ver_major.$ver_minor"
+mkdir -p "$data_dir"
+cp -r "$SRC/CMake/Modules" "$data_dir/Modules"
+cp -r "$SRC/CMake/Templates" "$data_dir/Templates"
 
 echo "Build complete! Built 19 fuzzers with corpora, dictionaries, and options."

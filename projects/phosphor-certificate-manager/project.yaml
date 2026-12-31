@@ -10,4 +10,4 @@ fuzzing_engines:
   - libfuzzer
 auto_ccs:
   - javanlacerda@google.com
-  - cloud-ti-fuzzing+bugs@google.com
+  - cloud-ti-fuzzing-external+bugs@google.com

@@ -13,3 +13,4 @@ auto_ccs:
   - steve.silvester@mongodb.com
 vendor_ccs:
   - maxnair.dev@gmail.com
+base_os_version: ubuntu-24-04

@@ -14,12 +14,8 @@
 #
 ################################################################################
 
-FROM gcr.io/oss-fuzz-base/base-builder
-RUN apt-get update && apt-get install -y nasm pkg-config rsync libtool gperf
-RUN curl -LO https://mirrors.kernel.org/ubuntu/pool/main/a/automake-1.16/automake_1.16.5-1.3_all.deb && \
-    apt install ./automake_1.16.5-1.3_all.deb
-RUN curl -LO https://mirrors.kernel.org/ubuntu/pool/main/a/autoconf/autoconf_2.72-3.1ubuntu1_all.deb && \
-    apt install ./autoconf_2.72-3.1ubuntu1_all.deb
+FROM gcr.io/oss-fuzz-base/base-builder:ubuntu-24-04
+RUN apt-get update && apt-get install -y nasm pkg-config rsync libtool gperf automake autoconf
 RUN python3 -m pip install --upgrade pip && python3 -m pip install -U meson==1.11.1 ninja
 
 RUN git clone --depth 1 https://github.com/FFmpeg/FFmpeg ffmpeg

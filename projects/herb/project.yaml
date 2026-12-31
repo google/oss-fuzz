@@ -1,0 +1,15 @@
+base_os_version: ubuntu-24-04
+homepage: "https://herb-tools.dev"
+language: c
+primary_contact: "marco.roth@intergga.ch"
+fuzzing_engines:
+  - libfuzzer
+  - afl
+  - honggfuzz
+sanitizers:
+  - address
+  - undefined
+  - memory
+architectures:
+  - x86_64
+main_repo: "https://github.com/marcoroth/herb"

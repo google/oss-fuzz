@@ -14,22 +14,26 @@
 #
 ################################################################################
 
-FROM gcr.io/oss-fuzz-base/base-builder-jvm
+FROM gcr.io/oss-fuzz-base/base-builder-jvm:ubuntu-24-04
 
-# SafeRE requires JDK 26 to build from source (see .sdkmanrc and README.md)
-# Download and install Eclipse Temurin 26
-RUN apt-get update && apt-get install -y maven zip rsync curl && \
-    mkdir -p /usr/lib/jvm/java-26-openjdk-amd64 && \
-    curl -L https://github.com/adoptium/temurin26-binaries/releases/download/jdk-26.0.2%2B10/OpenJDK26U-jdk_x64_linux_hotspot_26.0.2_10.tar.gz -o /tmp/jdk26.tar.gz && \
+# SafeRE requires JDK 26 and Maven 3.9+ to build from source (see .sdkmanrc and README.md)
+# Download and install Eclipse Temurin 26 and Apache Maven 3.9.16
+RUN apt-get update && apt-get install -y zip rsync curl && \
+    mkdir -p /usr/lib/jvm/java-26-openjdk-amd64 /opt/maven && \
+    curl -fsSL https://github.com/adoptium/temurin26-binaries/releases/download/jdk-26.0.2%2B10/OpenJDK26U-jdk_x64_linux_hotspot_26.0.2_10.tar.gz -o /tmp/jdk26.tar.gz && \
     tar -xzf /tmp/jdk26.tar.gz -C /usr/lib/jvm/java-26-openjdk-amd64 --strip-components=1 && \
     rm /tmp/jdk26.tar.gz && \
+    curl -fsSL https://archive.apache.org/dist/maven/maven-3/3.9.16/binaries/apache-maven-3.9.16-bin.tar.gz -o /tmp/maven.tar.gz && \
+    tar -xzf /tmp/maven.tar.gz -C /opt/maven --strip-components=1 && \
+    rm /tmp/maven.tar.gz && \
     update-alternatives --install /usr/bin/java java /usr/lib/jvm/java-26-openjdk-amd64/bin/java 1 && \
     update-alternatives --install /usr/bin/javac javac /usr/lib/jvm/java-26-openjdk-amd64/bin/javac 1 && \
     update-alternatives --set java /usr/lib/jvm/java-26-openjdk-amd64/bin/java && \
     update-alternatives --set javac /usr/lib/jvm/java-26-openjdk-amd64/bin/javac
 
 ENV JAVA_HOME /usr/lib/jvm/java-26-openjdk-amd64
-ENV PATH $JAVA_HOME/bin:$PATH
+ENV MAVEN_HOME /opt/maven
+ENV PATH $MAVEN_HOME/bin:$JAVA_HOME/bin:$PATH
 
 RUN git clone --depth 1 https://github.com/safere/safere.git $SRC/safere
 

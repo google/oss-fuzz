@@ -14,3 +14,4 @@ sanitizers:
   - address
   - undefined
 main_repo: 'https://github.com/facebook/hermes.git'
+base_os_version: ubuntu-24-04

@@ -48,7 +48,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
         return 0;
     }
 
-    switch (data[0] % 45) {
+    switch (data[0] % 49) {
         case 0: {  // decode_nsm_firmware_aggregate_tag_uint8
             std::vector<uint8_t> buf(data + 1, data + std::min<size_t>(size, 65536));
             uint8_t dummy = 0;
@@ -594,6 +594,60 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
             memset(g_scratch[1], 0, 256);
             auto* out_1 = reinterpret_cast<uint16_t*>(g_scratch[1]);
             decode_nsm_dot_recovery_resp(msg, msg_buf.size(), out_0, out_1);
+            break;
+        }
+        case 45: {  // decode_nsm_paginated_aggregate_tag
+            std::vector<uint8_t> buf(data + 1, data + std::min<size_t>(size, 65536));
+            uint8_t dummy = 0;
+            uint8_t* cursor = buf.empty() ? &dummy : buf.data();
+            uint16_t rem = static_cast<uint16_t>(buf.size());
+            uint8_t tag = 0, valid = 0, byte_length = 0;
+            uint8_t* out_data = nullptr;
+            uint16_t out_len = 0;
+            while (rem > 0) {
+                if (decode_nsm_paginated_aggregate_tag(
+                        &cursor, &rem, &tag, &valid, &byte_length,
+                        &out_data, &out_len) != NSM_SW_SUCCESS) {
+                    break;
+                }
+            }
+            break;
+        }
+        case 46: {  // decode_nsm_query_issu_subcomponent_info_req
+            if (size < 1 + sizeof(struct nsm_msg_hdr)) return 0;
+            std::vector<uint8_t> msg_buf(data + 1, data + size);
+            if (!validate_nsm_msg_length(msg_buf.data(), msg_buf.size())) return 0;
+            const auto* msg = reinterpret_cast<const struct nsm_msg*>(msg_buf.data());
+            struct nsm_firmware_issu_subcomponent_info_req fw_req = {};
+            decode_nsm_query_issu_subcomponent_info_req(msg, msg_buf.size(), &fw_req);
+            break;
+        }
+        case 47: {  // decode_nsm_query_issu_subcomponent_info_resp
+            if (size < 2 + sizeof(struct nsm_msg_hdr)) return 0;
+            bool initial_page = (data[1] & 1) != 0;
+            std::vector<uint8_t> msg_buf(data + 2, data + size);
+            if (!validate_nsm_msg_length(msg_buf.data(), msg_buf.size())) return 0;
+            const auto* msg = reinterpret_cast<const struct nsm_msg*>(msg_buf.data());
+            uint8_t cc = 0;
+            uint16_t reason_code = 0;
+            std::vector<struct nsm_issu_subcomponent_info_page> page(1);
+            decode_nsm_query_issu_subcomponent_info_resp(
+                msg, msg_buf.size(), initial_page, &cc, &reason_code, page.data());
+            break;
+        }
+        case 48: {  // decode_nsm_issu_state_change_event
+            if (size < 1 + sizeof(struct nsm_msg_hdr)) return 0;
+            std::vector<uint8_t> msg_buf(data + 1, data + size);
+            if (!validate_nsm_msg_length(msg_buf.data(), msg_buf.size())) return 0;
+            const auto* msg = reinterpret_cast<const struct nsm_msg*>(msg_buf.data());
+            uint8_t transition = 0;
+            uint32_t operation_id = 0;
+            uint8_t component_count = 0;
+            std::vector<struct nsm_issu_component_identity> components(
+                NSM_ISSU_EVENT_MAX_COMPONENTS);
+            decode_nsm_issu_state_change_event(
+                msg, msg_buf.size(), &transition, &operation_id,
+                &component_count, components.data());
             break;
         }
     }

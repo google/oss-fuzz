@@ -26,19 +26,34 @@ namespace Common {
 namespace Error {
 
 class InternalFailure : public std::exception {
-public:
-    const char* what() const noexcept override { return "InternalFailure"; }
+ public:
+  const char* what() const noexcept override { return "InternalFailure"; }
 };
 
 class ResourceNotFound : public std::exception {
-public:
-    const char* what() const noexcept override { return "ResourceNotFound"; }
+ public:
+  const char* what() const noexcept override { return "ResourceNotFound"; }
 };
 
-} // namespace Error
-} // namespace Common
-} // namespace openbmc_project
-} // namespace xyz
-} // namespace sdbusplus
+class UnsupportedRequest : public std::exception {
+ public:
+  const char* what() const noexcept override { return "UnsupportedRequest"; }
+};
 
-#endif // SHIM_ERROR_HPP
+class InvalidArgument : public std::exception {
+ public:
+  const char* what() const noexcept override { return "InvalidArgument"; }
+};
+
+class NotAllowed : public std::exception {
+ public:
+  const char* what() const noexcept override { return "NotAllowed"; }
+};
+
+}  // namespace Error
+}  // namespace Common
+}  // namespace openbmc_project
+}  // namespace xyz
+}  // namespace sdbusplus
+
+#endif  // SHIM_ERROR_HPP

@@ -15,10 +15,22 @@
 ################################################################################
 
 FROM gcr.io/oss-fuzz-base/base-builder:ubuntu-24-04
-RUN apt-get update && apt-get install -y pkg-config libsystemd-dev libssl-dev libboost-all-dev systemd
-RUN pip3 install Inflection Mako meson ninja PyYAML jsonschema
+RUN apt-get update && apt-get install -y \
+    libssl-dev \
+    libcli11-dev \
+    openssl \
+    zip
 
 RUN git clone --depth 1 https://github.com/openbmc/phosphor-certificate-manager.git phosphor-certificate-manager
-WORKDIR phosphor-certificate-manager
-COPY build.sh sdbusplus.patch stdplus.patch meson.patch parse_cert_fuzzer.cpp fuzzing_meson.build $SRC/
+
+COPY build.sh \
+    parse_cert_fuzzer.cpp \
+    cert_manager_fuzzer.cpp \
+    csr_and_ca_fuzzer.cpp \
+    generate_seeds.py \
+    certs.dict \
+    $SRC/
+COPY pcm_shims $SRC/pcm_shims
 COPY corpus $SRC/corpus/
+
+WORKDIR $SRC/phosphor-certificate-manager

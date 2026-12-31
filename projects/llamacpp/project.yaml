@@ -5,3 +5,4 @@ auto_ccs:
   - "slarengh@gmail.com"
   - "david@adalogics.com"
 main_repo: 'https://github.com/ggerganov/llama.cpp'
+base_os_version: ubuntu-24-04

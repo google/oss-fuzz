@@ -12,3 +12,4 @@ sanitizers:
 fuzzing_engines:
   - libfuzzer
 main_repo: 'https://github.com/project-oak/oak'
+base_os_version: ubuntu-24-04

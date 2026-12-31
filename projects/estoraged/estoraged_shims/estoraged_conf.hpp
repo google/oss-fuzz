@@ -15,11 +15,8 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 #pragma once
-#include <array>
-#include <string_view>
 
-#define ERASE_MAX_GEOMETRY 100000000000ULL
-#define ERASE_MIN_GEOMETRY 1000000ULL
-
-static constexpr auto highSpeedMMC =
-    std::to_array<std::string_view>({ "TestPart" });
+#define ERASE_MAX_GEOMETRY 9223372036854775806ULL
+#define ERASE_MIN_GEOMETRY 10ULL
+#define HAVE_SDBUSPLUS_OBJECT_PATH 1
+#define HAVE_SDBUSPLUS_MATCH 1

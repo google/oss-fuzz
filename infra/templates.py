@@ -21,6 +21,7 @@ language: %(language)s
 primary_contact: "<primary_contact_email>"
 main_repo: "https://path/to/main/repo.git"
 file_github_issue: true
+base_os_version: ubuntu-24-04
 """
 
 DOCKER_TEMPLATE = """\
@@ -40,7 +41,7 @@ DOCKER_TEMPLATE = """\
 #
 ################################################################################
 
-FROM gcr.io/oss-fuzz-base/%(base_builder)s
+FROM gcr.io/oss-fuzz-base/%(base_builder)s:ubuntu-24-04
 RUN apt-get update && apt-get install -y make autoconf automake libtool
 RUN git clone --depth 1 <git_url> %(project_name)s     # or use other version control
 WORKDIR %(project_name)s
@@ -104,6 +105,7 @@ EXTERNAL_BUILD_TEMPLATE = """\
 
 EXTERNAL_PROJECT_YAML_TEMPLATE = """\
 language: %(language)s
+base_os_version: ubuntu-24-04
 """
 
 TEMPLATES = {

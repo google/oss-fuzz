@@ -16,15 +16,28 @@
 
 FROM gcr.io/oss-fuzz-base/base-builder:ubuntu-24-04
 
-RUN apt-get update && apt-get install --reinstall -y \
-    ninja-build cmake pkg-config \
-    libsystemd-dev systemd-dev libboost-all-dev libssl-dev libnl-3-dev libnl-genl-3-dev \
-    python3-pip zip && \
-    pip3 install --break-system-packages meson inflection pyyaml mako jsonschema
+RUN apt-get update && apt-get install -y \
+    libfmt-dev \
+    libnl-3-dev \
+    libnl-genl-3-dev \
+    pkg-config \
+    zip
 
 RUN git clone --depth 1 https://github.com/openbmc/phosphor-networkd.git phosphor-networkd
+RUN git clone --depth 1 https://github.com/openbmc/stdplus.git stdplus
+
+COPY build.sh \
+    stdplus.patch \
+    system_queries_stubs.cpp \
+    config_parser_fuzzer.cpp \
+    rtnetlink_fuzzer.cpp \
+    util_fuzzer.cpp \
+    network_manager_fuzzer.cpp \
+    ncsi_fuzzer.cpp \
+    config_parser_fuzzer.dict \
+    generate_seeds.py \
+    $SRC/
+COPY pnd_shims $SRC/pnd_shims
+COPY corpus $SRC/corpus/
 
 WORKDIR $SRC/phosphor-networkd
-
-COPY build.sh *.cpp *.dict *.patch *.build $SRC/
-COPY corpus $SRC/corpus/

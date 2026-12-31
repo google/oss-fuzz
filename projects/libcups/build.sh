@@ -15,4 +15,18 @@
 #
 ################################################################################
 
-$SRC/fuzzing/projects/libcups/oss_fuzz_build.sh
+TMP_BUILD_SCRIPT="$(mktemp /tmp/libcups_build.XXXXXX.sh)"
+trap 'rm -f "$TMP_BUILD_SCRIPT"' EXIT
+cp "$SRC/fuzzing/projects/libcups/oss_fuzz_build.sh" "$TMP_BUILD_SCRIPT"
+
+if [ "${SANITIZER:-}" = "memory" ]; then
+  export CFLAGS="${CFLAGS:-} -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0"
+  export CXXFLAGS="${CXXFLAGS:-} -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0"
+  export CPPFLAGS="${CPPFLAGS:-} -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0"
+  sed -i 's|\./configure --enable-static --disable-shared|./configure --enable-static --disable-shared --disable-dbus|' "$TMP_BUILD_SCRIPT"
+  sed -i '/cp -r .*fuzzer\/\. .*ossfuzz\//a\sed -i "s/-D_FORTIFY_SOURCE=3/-U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0/g" "$SRC/libcups/ossfuzz/Makefile"' "$TMP_BUILD_SCRIPT"
+  grep -q -- '--disable-dbus' "$TMP_BUILD_SCRIPT"
+  grep -q -- '-D_FORTIFY_SOURCE=0' "$TMP_BUILD_SCRIPT"
+fi
+
+bash -eu "$TMP_BUILD_SCRIPT"

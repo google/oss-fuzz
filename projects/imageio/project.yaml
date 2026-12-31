@@ -10,3 +10,4 @@ sanitizers:
   - address
   - undefined
 main_repo: 'https://github.com/imageio/imageio'
+base_os_version: ubuntu-24-04

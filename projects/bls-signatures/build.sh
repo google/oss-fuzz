@@ -81,6 +81,8 @@ echo -n '"' >>extra_options.h
 if [[ "$SANITIZER" != "memory" ]]
 then
     cd $SRC/cryptofuzz/modules/arkworks-algebra/
+    # Pin pest to the last 2.8.x release so psm stays out of the dependency tree.
+    cargo update -p pest --precise 2.8.8
     if [[ $CFLAGS != *-m32* ]]
     then
         make
@@ -179,34 +181,43 @@ then
     export CXXFLAGS="$CXXFLAGS -DCRYPTOFUZZ_MCL"
 fi
 
-# Build Botan
-cd $SRC/botan/
-if [[ $CFLAGS != *-m32* ]]
+# Build Botan skipped under MSan: botan's pcurves_generic.cpp leaves StorageUnit
+# storage uninitialized in negate()/mul2(); the taint reaches cryptofuzz's module
+# init (exotic-curve EC_Group construction) and MSan aborts every target at startup.
+# Re-enable (and bump the botan pin) once upstream zero-initializes these.
+if [[ "$SANITIZER" != "memory" ]]
 then
-    ./configure.py --cc-bin=$CXX \
-    --cc-abi-flags="$CXXFLAGS" \
-    --disable-shared \
-    --disable-modules=locking_allocator,x509 \
-    --build-targets=static \
-    --without-documentation
-else
-    ./configure.py --cpu=x86_32 \
-    --cc-bin=$CXX \
-    --cc-abi-flags="$CXXFLAGS" \
-    --disable-shared \
-    --disable-modules=locking_allocator,x509 \
-    --build-targets=static \
-    --without-documentation
-fi
-make -j$(nproc)
+    cd $SRC/botan/
+    if [[ $CFLAGS != *-m32* ]]
+    then
+        ./configure.py --cc-bin=$CXX \
+        --cc-abi-flags="$CXXFLAGS" \
+        --disable-shared \
+        --disable-modules=locking_allocator,x509 \
+        --build-targets=static \
+        --without-documentation
+    else
+        ./configure.py --cpu=x86_32 \
+        --cc-bin=$CXX \
+        --cc-abi-flags="$CXXFLAGS" \
+        --disable-shared \
+        --disable-modules=locking_allocator,x509 \
+        --build-targets=static \
+        --without-documentation
+    fi
+    make -j$(nproc)
 
-export CXXFLAGS="$CXXFLAGS -DCRYPTOFUZZ_BOTAN -DCRYPTOFUZZ_BOTAN_IS_ORACLE"
-export LIBBOTAN_A_PATH="$SRC/botan/libbotan-3.a"
-export BOTAN_INCLUDE_PATH="$SRC/botan/build/include"
+    export CXXFLAGS="$CXXFLAGS -DCRYPTOFUZZ_BOTAN -DCRYPTOFUZZ_BOTAN_IS_ORACLE"
+    export LIBBOTAN_A_PATH="$SRC/botan/libbotan-3.a"
+    export BOTAN_INCLUDE_PATH="$SRC/botan/build/include"
+fi
 
 # Build modules
-cd $SRC/cryptofuzz/modules/botan/
-make -B
+if [[ "$SANITIZER" != "memory" ]]
+then
+    cd $SRC/cryptofuzz/modules/botan/
+    make -B
+fi
 
 cd $SRC/cryptofuzz/modules/blst/
 make -B

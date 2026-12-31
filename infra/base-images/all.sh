@@ -30,7 +30,7 @@
 #
 ################################################################################
 
-# The first argument is the version tag, e.g., 'latest', 'ubuntu-20-04'.
+# The first argument is the version tag, e.g., 'latest', 'ubuntu-24-04'.
 VERSION_TAG=${1:-latest}
 
 IMAGE_LIST=(
@@ -45,7 +45,6 @@ IMAGE_LIST=(
     "base-builder-swift"
     "base-runner"
     "base-runner-debug"
-    "indexer"
 )
 
 echo "Building version: ${VERSION_TAG}"

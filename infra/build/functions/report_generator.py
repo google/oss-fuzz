@@ -22,8 +22,6 @@ import sys
 
 # Define the expected result files for each build version.
 RESULT_FILES = {
-    'Legacy': 'legacy-results.json',
-    'Ubuntu 20.04': 'ubuntu-20-04-results.json',
     'Ubuntu 24.04': 'ubuntu-24-04-results.json',
 }
 
@@ -88,8 +86,8 @@ def generate_comparison_table(all_results):
     return
 
   project_col_width = 30
-  header = ' Project                       |      Legacy      |   Ubuntu 20.04   |   Ubuntu 24.04'
-  separator = '-------------------------------+------------------+------------------+------------------'
+  header = ' Project                       |  Ubuntu 24.04'
+  separator = '-------------------------------+-----------------'
 
   table_lines = [header, separator]
 
@@ -138,7 +136,7 @@ def main():
       data = json.load(f)
       all_results[version] = data
       any_results_found = True
-      if data.get('failed_builds', 0) > 0:
+      if data.get('failed_builds', 0) > 0 or data.get('failed', 0) > 0:
         any_failures = True
       total_unique_projects.update(data.get('all_projects', []))
 

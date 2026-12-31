@@ -1,0 +1,14 @@
+homepage: "https://www.rsyslog.com"
+language: c
+primary_contact: "rgerhards@adiscon.com"
+main_repo: "https://github.com/rsyslog/rsyslog"
+auto_ccs:
+  - "alorbach@adiscon.com"
+fuzzing_engines:
+  - libfuzzer
+  - afl
+  - honggfuzz
+sanitizers:
+  - address
+  - undefined
+base_os_version: ubuntu-24-04

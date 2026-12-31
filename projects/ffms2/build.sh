@@ -19,13 +19,17 @@
 ./autogen.sh
 make install-libLTLIBRARIES
 
-# The media libraries has a significant set of dynamic library dependencies,
-# and to resolve this we copy them all over.
-find /usr/local/lib -name "libffms2.so*" -exec cp "{}" $OUT \;
-DYNLIBS_TO_COPY="libavformat.so* libavcodec.so* libavutil.so* libswscale.so* libswresample.so* libxml2.so* libgme.so* libopenmpt.so* libchromaprint.so* libbluray.so* libssh-gcrypt.so* libvpx.so* libwebpmux.so* libwebp.so* librsvg-2.so* libgobject-2.0.so* libglib-2.0.so* libcairo.so* libzvbi.so* libsnappy.so* libaom.so* libcodec2.so* libgsm.so* libmp3lame.so* libopenjp2.so* libopus.so* libshine.so* libspeex.so* libtheoraenc.so* libtheoradec.so* libtwolame.so* libvorbis.so* libvorbisenc.so* libwavpack.so* libx264.so* libx265.so* libxvidcore.so* libva.so* libva-drm.so* libva-x11.so* libvdpau.so* libX11.so* libxcb.so* libdrm.so* libOpenCL.so* libfontconfig.so* libfreetype.so* libpixman-1.so* libpng16.so* libxcb-shm.so* libxcb-render.so* libXrender.so* libXext.so* libmpg123.so* libvorbisfile.so* libcairo-gobject.so* libgdk_pixbuf-2.0.so* libgmodule-2.0.so* libgio-2.0.so* libpangocairo-1.0.so* libpango-1.0.so* libfribidi.so* libthai.so* libharfbuzz.so* libgraphite2.so* libpangoft2-1.0.so* libsoxr.so* libdatrie.so* libogg.so* libXfixes.so* libnuma.so* libXau.so* libXdmcp.so* libbsd.so* libicuuc.so* libicudata.so*"
+find /usr/local/lib -maxdepth 1 -name "libffms2.so*" -exec cp -Pf "{}" "$OUT" \;
+DYNLIBS_TO_COPY="libavformat.so* libavcodec.so* libavutil.so* libswscale.so* libswresample.so*"
 
 for dynlibname in $DYNLIBS_TO_COPY; do
-  find /usr/lib -name "${dynlibname}" -exec cp {} $OUT \;
+  find /usr/lib -maxdepth 1 -name "${dynlibname}" -exec cp -Pf "{}" "$OUT" \;
+done
+
+for lib in "$OUT"/*.so*; do
+  if [ -f "$lib" ] && [ ! -L "$lib" ]; then
+    patchelf --set-rpath '$ORIGIN/' "$lib"
+  fi
 done
 
 for f in $SRC/*_fuzzer.cc; do
@@ -33,7 +37,8 @@ for f in $SRC/*_fuzzer.cc; do
   $CXX $CXXFLAGS -std=c++11 -I$SRC/ffms2/include \
     $SRC/${fuzzer}_fuzzer.cc -o $OUT/${fuzzer}_fuzzer \
     $LIB_FUZZING_ENGINE -lpthread $OUT/libffms2.so \
-    $OUT/*.so*
+    $OUT/libavformat.so $OUT/libavcodec.so $OUT/libavutil.so \
+    $OUT/libswscale.so $OUT/libswresample.so
 
   patchelf --set-rpath '$ORIGIN/' $OUT/${fuzzer}_fuzzer
 done

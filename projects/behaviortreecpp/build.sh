@@ -54,7 +54,9 @@ CMAKE_FLAGS=(
 cmake .. "${CMAKE_FLAGS[@]}"
 make -j"$(nproc)"
 
-for fuzzer in bt_fuzzer script_fuzzer bb_fuzzer bt_tree_exec_fuzzer; do
+for fuzzer in bt_fuzzer script_fuzzer bb_fuzzer bt_tree_exec_fuzzer \
+    bt_convert_fuzzer bt_xml_roundtrip_fuzzer
+do
   cp $fuzzer "$OUT/"
 
   if [ -d ../fuzzing/corpus/${fuzzer} ]; then

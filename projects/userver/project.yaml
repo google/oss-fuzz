@@ -7,3 +7,4 @@ auto_ccs:
     - "kirikpavlov@gmail.com"
 fuzzing_engines:
     - honggfuzz
+base_os_version: ubuntu-24-04

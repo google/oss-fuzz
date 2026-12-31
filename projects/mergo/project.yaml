@@ -1,0 +1,9 @@
+base_os_version: ubuntu-24-04
+homepage: "https://dario.cat/mergo/"
+language: go
+primary_contact: "d@rio.hn"
+main_repo: "https://github.com/darccio/mergo.git"
+fuzzing_engines:
+  - libfuzzer
+sanitizers:
+  - address

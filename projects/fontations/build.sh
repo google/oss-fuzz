@@ -41,6 +41,9 @@ zip seed_corpus.zip *
 popd
 
 cd $SRC/fontations
+# Disable LTO from Cargo.toml [profile.release], which conflicts with ASan + sancov.
+# See https://github.com/rust-fuzz/cargo-fuzz/issues/384
+export CARGO_PROFILE_RELEASE_LTO=false
 # Add +nightly after cargo if running locally and getting: error: the option `Z` is only accepted on the nightly compiler
 cargo fuzz build -O --debug-assertions
 

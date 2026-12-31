@@ -22,7 +22,7 @@ RUN apt-get update && apt-get install -y ninja-build cmake \
 
 RUN wget https://download.gnome.org/sources/libxml2/2.12/libxml2-2.12.10.tar.xz
 RUN git clone --depth=1 https://gitlab.com/wireshark/wireshark.git
-RUN git clone --depth=1 https://bitbucket.org/jwzawadzki/wireshark-fuzzdb.git
+RUN git clone --depth=1 https://gitlab.com/geraldcombs/wireshark-fuzzdb-mirror.git wireshark-fuzzdb
 
 WORKDIR wireshark
 COPY build.sh $SRC/

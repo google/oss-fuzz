@@ -39,7 +39,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
         return 0;
     }
 
-    switch (data[0] % 39) {
+    switch (data[0] % 41) {
         case 0: {  // decode_set_protection_options_req
             if (size < 1 + sizeof(struct nsm_msg_hdr)) return 0;
             std::vector<uint8_t> msg_buf(data + 1, data + size);
@@ -544,6 +544,32 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
             memset(g_scratch[5], 0, 256);
             auto* out_5 = reinterpret_cast<uint16_t*>(g_scratch[5]);
             decode_get_supported_device_configs_resp(msg, msg_buf.size(), out_0, out_1, out_2, out_3, out_4, in_7, out_5);
+            break;
+        }
+        case 39: {  // decode_get_supported_device_modes_paged_req
+            if (size < 1 + sizeof(struct nsm_msg_hdr)) return 0;
+            std::vector<uint8_t> msg_buf(data + 1, data + size);
+            if (!validate_nsm_msg_length(msg_buf.data(), msg_buf.size())) return 0;
+            const auto* msg = reinterpret_cast<const struct nsm_msg*>(msg_buf.data());
+            uint32_t handle = 0;
+            decode_get_supported_device_modes_paged_req(msg, msg_buf.size(), &handle);
+            break;
+        }
+        case 40: {  // decode_get_supported_device_modes_paged_resp
+            if (size < 3 + sizeof(struct nsm_msg_hdr)) return 0;
+            uint32_t max_modes = (static_cast<uint32_t>(data[1]) |
+                                  (static_cast<uint32_t>(data[2]) << 8)) % 16385;
+            std::vector<uint8_t> msg_buf(data + 3, data + size);
+            if (!validate_nsm_msg_length(msg_buf.data(), msg_buf.size())) return 0;
+            const auto* msg = reinterpret_cast<const struct nsm_msg*>(msg_buf.data());
+            uint8_t cc = 0;
+            uint16_t reason_code = 0;
+            uint32_t next_handle = 0;
+            uint32_t mode_count = 0;
+            std::vector<uint32_t> modes(max_modes);
+            decode_get_supported_device_modes_paged_resp(
+                msg, msg_buf.size(), &cc, &reason_code, &next_handle, &mode_count,
+                max_modes ? modes.data() : nullptr, max_modes);
             break;
         }
     }

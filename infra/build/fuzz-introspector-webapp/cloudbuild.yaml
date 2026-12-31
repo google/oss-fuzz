@@ -1,13 +1,18 @@
-# Builds and deploys the fuzz introspector webapp.
 steps:
 - name: 'gcr.io/cloud-builders/docker'
   args:
   - 'build'
   - '-t'
+  - 'gcr.io/oss-fuzz-base/fuzz-introspector-webapp:infrastructure-public-image-$BUILD_ID'
+  - '-t'
   - 'gcr.io/oss-fuzz-base/fuzz-introspector-webapp'
   - 'infra/build/fuzz-introspector-webapp'
 
-# Push the image here so we deploy the latest build.
+- name: 'gcr.io/cloud-builders/docker'
+  args:
+  - 'push'
+  - 'gcr.io/oss-fuzz-base/fuzz-introspector-webapp:infrastructure-public-image-$BUILD_ID'
+
 - name: 'gcr.io/cloud-builders/docker'
   args:
   - 'push'
@@ -33,4 +38,4 @@ steps:
     - '24Gi'
 options:
   machineType: 'E2_HIGHCPU_32'
-timeout: 21600s  # 6 hours
+timeout: 21600s

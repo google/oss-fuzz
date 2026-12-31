@@ -1,0 +1,25 @@
+# PLDM Firmware Update Package Header Identifier UUID (DSP0267 v1.0)
+pkg_uuid_v1="\xF0\x18\x87\x8C\xCB\x7D\x49\x43\x98\x00\xA0\x2F\x05\x9A\xCA\x02"
+# PLDM Firmware Update Package Header Format Version 1
+pkg_ver_v1="\xF0\x18\x87\x8C\xCB\x7D\x49\x43\x98\x00\xA0\x2F\x05\x9A\xCA\x02\x01"
+# Descriptor types (little-endian uint16)
+desc_pci_vendor="\x00\x00"
+desc_iana="\x01\x00"
+desc_uuid="\x02\x00"
+desc_pnp="\x03\x00"
+desc_acpi="\x04\x00"
+desc_ieee="\x05\x00"
+desc_scsi="\x06\x00"
+desc_pci_dev="\x00\x01"
+desc_pci_subsys_vendor="\x01\x01"
+desc_pci_subsys="\x02\x01"
+desc_pci_rev="\x03\x01"
+desc_vendor_defined="\xFF\xFF"
+# String types
+str_ascii="\x01"
+str_utf8="\x02"
+str_utf16="\x03"
+str_utf16le="\x04"
+str_utf16be="\x05"
+# Common component classification/comparison stamp markers
+comp_stamp_none="\xFF\xFF\xFF\xFF"
