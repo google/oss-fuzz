@@ -13,14 +13,12 @@ limitations under the License.
 #include "llama.h"
 #include "llama-grammar.h"
 #include "json-schema-to-grammar.h"
-#include <nlohmann/json.hpp>
-
-using json = nlohmann::json;
 
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
 
   try {
-    json_schema_to_grammar(json::parse(data, data + size));
+    json_schema_to_grammar(
+        common_json::parse(std::string(reinterpret_cast<const char *>(data), size)));
   } catch (...) {
     return 0;
   }
