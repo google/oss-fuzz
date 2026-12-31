@@ -2,13 +2,12 @@ homepage: "https://osquery.io"
 language: c++
 primary_contact: "osquery@osquery.io"
 auto_ccs:
-  - "theopolis@osquery.io"
-  - "seph@kolide.co"
-  - "seph@directionless.org"
   - "alessandro.gario@gmail.com"
+  - "mike_myers2@apple.com"
+  - "seph@directionless.org"
+  - "seph@osquery.io"
   - "sharvil@sharvilshah.com"
-  - "gellerbedoya@gmail.com"
-  - "stefano.bonicatti@gmail.com"
+  - "zwass@osquery.io"
 sanitizers:
  - address
 fuzzing_engines:
