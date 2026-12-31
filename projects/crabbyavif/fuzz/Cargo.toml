@@ -1,0 +1,79 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#      http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+################################################################################
+
+[package]
+name = "crabby-avif-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2021"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+crabby-avif = { path = "..", default-features = false, features = [
+  "dav1d",
+  "libyuv",
+  "native_av1",
+  "satofloat",
+  "capi",
+] }
+libfuzzer-sys = { version = "0.4", features = ["arbitrary-derive"] }
+
+# Prevent this from interfering with the parent Cargo workspace.
+[workspace]
+
+[[bin]]
+name = "decode"
+path = "fuzz_targets/decode.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "decode_with_options"
+path = "fuzz_targets/decode_with_options.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "differential_decode"
+path = "fuzz_targets/differential_decode.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "capi_decode"
+path = "fuzz_targets/capi_decode.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "scale"
+path = "fuzz_targets/scale.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "color_conversion"
+path = "fuzz_targets/color_conversion.rs"
+test = false
+doc = false
+bench = false
