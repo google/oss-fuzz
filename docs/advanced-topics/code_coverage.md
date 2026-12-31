@@ -11,6 +11,8 @@ permalink: /advanced-topics/code-coverage/
 
 For projects written in C/C++, Rust, Go, Swift or Java and other JVM-based languages,
 you can generate code coverage reports using Clang source-based code coverage.
+For C/C++ projects, generated HTML reports include branch coverage details in
+addition to line, function and region coverage.
 This page walks you through the basic steps.
 For more details on C/C++ coverage, see [Clang's documentation].
 

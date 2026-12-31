@@ -198,7 +198,8 @@ def generate_html_report(profdata, objects, directory):
   out_dir = os.getenv('OUT', '/out')
   command = [
       'llvm-cov', 'show', f'-path-equivalence=/,{out_dir}', '-format=html',
-      '-Xdemangler', 'rcfilt', f'-instr-profile={profdata}'
+      '-Xdemangler', 'rcfilt', '--show-branches=count', '--show-expansions',
+      f'-instr-profile={profdata}'
   ]
 
   objects = [os.path.join(out_dir, binobject) for binobject in objects]
