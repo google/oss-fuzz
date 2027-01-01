@@ -19,28 +19,37 @@ export JAVA_HOME="$OUT/open-jdk-17"
 mkdir -p $JAVA_HOME
 rsync -aL --exclude=*.zip "/usr/lib/jvm/java-17-openjdk-amd64/" "$JAVA_HOME"
 
-CURRENT_VERSION=$(sed -nr "s/^version=(.*)/\1/p" gradle.properties)
+# Collect the jars and their runtime dependencies without touching upstream's build files.
+cat > $SRC/fuzz-libs.gradle <<- EOM
+allprojects {
+    plugins.withId("java") {
+        // Libraries that the harnesses use, but that are not runtime dependencies upstream.
+        if (name == "spring-security-ldap") {
+            dependencies.add("runtimeOnly", "com.unboundid:unboundid-ldapsdk")
+        }
+        if (name == "spring-security-web") {
+            dependencies.add("runtimeOnly", "jakarta.servlet:jakarta.servlet-api")
+            dependencies.add("runtimeOnly", "org.springframework:spring-test")
+        }
+        tasks.register("fuzzLibs", Sync) {
+            from tasks.named("jar"), configurations.named("runtimeClasspath")
+            into layout.buildDirectory.dir("fuzz-libs")
+        }
+    }
+}
+EOM
 
-GRADLE_ARGS="-x test -x javadoc"
+# Upstream targets Java 17, but compiles with JDK 25.
+JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64 ./gradlew -I $SRC/fuzz-libs.gradle \
+    :spring-security-acl:fuzzLibs \
+    :spring-security-core:fuzzLibs \
+    :spring-security-ldap:fuzzLibs \
+    :spring-security-oauth2-client:fuzzLibs \
+    :spring-security-oauth2-core:fuzzLibs \
+    :spring-security-oauth2-jose:fuzzLibs \
+    :spring-security-web:fuzzLibs
 
-./gradlew shadowJar $GRADLE_ARGS -b ldap/spring-security-ldap.gradle
-./gradlew shadowJar $GRADLE_ARGS -b config/spring-security-config.gradle
-./gradlew shadowJar $GRADLE_ARGS -b core/spring-security-core.gradle
-./gradlew build -b dependencies/spring-security-dependencies.gradle
-./gradlew shadowJar $GRADLE_ARGS -b messaging/spring-security-messaging.gradle
-./gradlew shadowJar $GRADLE_ARGS -b web/spring-security-web.gradle
-./gradlew shadowJar $GRADLE_ARGS -b test/spring-security-test.gradle
-./gradlew shadowJar $GRADLE_ARGS -b oauth2/oauth2-core/spring-security-oauth2-core.gradle
-./gradlew shadowJar $GRADLE_ARGS -b acl/spring-security-acl.gradle
-./gradlew shadowJar $GRADLE_ARGS -b oauth2/oauth2-client/spring-security-oauth2-client.gradle
-./gradlew shadowJar $GRADLE_ARGS -b oauth2/oauth2-jose/spring-security-oauth2-jose.gradle
-
-# Copy all shadow jars to the $OUT folder
-find . -name "*-all.jar" -print0 | while read -d $'\0' file
-do
-    file_name=`echo $file | sed "s/-$CURRENT_VERSION-all//g" | egrep "[^\/]*.jar" -o`
-    cp $file $OUT/$file_name
-done
+find . -path "*/build/fuzz-libs/*.jar" -exec cp {} $OUT/ \;
 
 ALL_JARS=`ls $OUT/*.jar -I jazzer_agent_deploy.jar -1 | tr "\n" " " | egrep "[^\/]*.jar" -o`
 
