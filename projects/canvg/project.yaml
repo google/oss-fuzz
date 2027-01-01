@@ -6,6 +6,5 @@ fuzzing_engines:
 sanitizers:
 - none
 vendor_ccs:
-  - "yakdan@code-intelligence.com"
-  - "patrice.salathe@code-intelligence.com"
+  - "david@adalogics.com"
 base_os_version: ubuntu-24-04
