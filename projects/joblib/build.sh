@@ -14,7 +14,9 @@
 # limitations under the License.
 #
 ################################################################################
+# joblib uses NumPy when it is available; the array code paths need it.
+pip3 install numpy
 pip3 install .
 for fuzzer in $(find $SRC -name 'fuzz_*.py'); do
-  compile_python_fuzzer $fuzzer
+  compile_python_fuzzer $fuzzer --hidden-import=numpy._core._exceptions
 done
