@@ -48,23 +48,15 @@ WORKDIR ${SRC}
 #
 RUN git clone https://git.openjdk.org/jdk/ ${SRC}/jdk
 #
-# Install jdk dependencies. Current master needs JDK 19 or newer, which isn't available
-# in ubuntu's repositories yet
+# Install the JDK that compiles and runs the java.xml module
 #
-RUN apt-get update && apt-get install -y autoconf file libasound2-dev libcups2-dev libfontconfig1-dev \
-		libx11-dev libxext-dev libxrender-dev libxrandr-dev libxtst-dev libxt-dev
-RUN curl -o ${SRC}/jdk-25_linux-x64_bin.deb https://download.oracle.com/java/25/latest/jdk-25_linux-x64_bin.deb && \
-	apt-get update && apt-get install -y ${SRC}/jdk-25_linux-x64_bin.deb && \
-	ln -sf $(ls -d /usr/lib/jvm/jdk-25*) /usr/lib/jvm/jdk-25
-ENV JAVA_HOME=/usr/lib/jvm/jdk-25/
-ENV CC gcc
-ENV CXX g++
+RUN apt-get update && apt-get install -y openjdk-25-jdk-headless
 #
 # apply fixes
 #
 #ADD *.patch ${SRC}/
 #RUN cd ${SRC}/${LIBRARY_NAME} && (for i in ${SRC}/*.patch; do tr -d '\015' < $i | git apply -v; done )
 
-ADD build.sh build-jdk.sh enable-jdk.sh ${SRC}/
+ADD build.sh ${SRC}/
 ADD ${LIBRARY_NAME}-fuzzer ${SRC}/${LIBRARY_NAME}-fuzzer/
 WORKDIR ${SRC}/${LIBRARY_NAME}
