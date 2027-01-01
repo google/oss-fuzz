@@ -137,11 +137,7 @@ public class DeserializerFuzzer {
         }
         mapper.readValue(value, type);
         if (mapper instanceof AvroMapper) {
-          try {
-            mapper.readerFor(type).with(((AvroMapper) mapper).schemaFrom(value)).readValue(value);
-          } catch (java.io.IOException e) {
-            // Schema parsing can throw IOException
-          }
+          mapper.readerFor(type).with(((AvroMapper) mapper).schemaFrom(value)).readValue(value);
         }
       }
     } catch (RuntimeException e) {
