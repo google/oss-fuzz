@@ -11,9 +11,6 @@ auto_ccs:
   - "security@commons.apache.org"
   - "garydgregory@gmail.com"
 vendor_ccs:
-  - "yakdan@code-intelligence.com"
-  - "patrice.salathe@code-intelligence.com"
-  - "jacek.trossen@code-intelligence.com"
   - "david@adalogics.com"
   - "adam@adalogics.com"
   - "arthur.chan@adalogics.com"
