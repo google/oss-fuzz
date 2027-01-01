@@ -7,5 +7,4 @@ main_repo: https://bitbucket.org/snakeyaml/snakeyaml.git
 sanitizers:
 - address
 vendor_ccs:
-- patrice.salathe@code-intelligence.com
-- yakdan@code-intelligence.com
+- david@adalogics.com
