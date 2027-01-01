@@ -19,6 +19,11 @@ GRADLE_FLAGS="-x javadoc -x test -Dfile.encoding=UTF-8"
 MVN_FLAGS=""
 ALL_JARS=""
 
+# RxJava 4 targets Java 26, so the fuzzers need that JDK at runtime too.
+export JAVA_HOME="$OUT/open-jdk-26"
+mkdir -p $JAVA_HOME
+rsync -aL --exclude=*.zip "/usr/lib/jvm/java-26-openjdk-amd64/" "$JAVA_HOME"
+
 # Install the build servers' jazzer-api into the maven repository.
 pushd "/tmp"
 	${MVN} install:install-file -Dfile=${JAZZER_API_PATH} \
@@ -71,7 +76,8 @@ if [[ \"\$@\" =~ (^| )-runs=[0-9]+($| ) ]]; then
 else
   mem_settings='-Xmx2048m:-Xss1024k'
 fi
-LD_LIBRARY_PATH=\"$JVM_LD_LIBRARY_PATH\":\$this_dir \
+JAVA_HOME=\"\$this_dir/open-jdk-26/\" \
+LD_LIBRARY_PATH=\"\$this_dir/open-jdk-26/lib/server\":\$this_dir \
 \$this_dir/jazzer_driver --agent_path=\$this_dir/jazzer_agent_deploy.jar \
 --cp=${RUNTIME_CLASSPATH} \
 --target_class=${fuzzer_classname} \

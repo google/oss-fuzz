@@ -18,7 +18,7 @@
 
 import com.code_intelligence.jazzer.api.FuzzedDataProvider;
 import com.code_intelligence.jazzer.api.FuzzerSecurityIssueLow;
-import io.reactivex.rxjava3.core.*;
+import io.reactivex.rxjava4.core.*;
 import java.util.ArrayList;
 
 public class ObservableFuzzer {
