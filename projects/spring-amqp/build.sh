@@ -54,11 +54,13 @@ else
   rsync -aL --exclude=*.zip "/usr/lib/jvm/java-17-openjdk-amd64/" "$JAVA_HOME"
 
   pushd $PROJECT
-    export SPRING_AMQP_VERSION=$(./gradlew properties --no-daemon --console=plain | sed -nr "s/^version:\ (.*)/\1/p")
+    export SPRING_AMQP_VERSION=$(sed -nr "s/^version=(.*)/\1/p" gradle.properties)
+    export SPRING_VERSION=$(sed -nr "s/^springVersion = \"(.*)\"/\1/p" gradle/libs.versions.toml)
   popd
 
   #install
-  (cd $PROJECT && ./gradlew publishToMavenLocal -x javadoc -x asciidoctor -Dmaven.repo.local=$OUT/m2)
+  # --no-scan: otherwise Gradle asks to accept the build scan terms of use and waits forever on a terminal
+  (cd $PROJECT && ./gradlew :spring-amqp:publishToMavenLocal -x javadoc --no-scan -Dmaven.repo.local=$OUT/m2)
   $MVN -pl fuzz-targets install -Dmaven.repo.local=$OUT/m2
 
   # build classpath

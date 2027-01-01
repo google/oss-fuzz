@@ -36,6 +36,12 @@
             <version>${env.SPRING_AMQP_VERSION}</version>
         </dependency>
 
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-beans</artifactId>
+            <version>${env.SPRING_VERSION}</version>
+        </dependency>
+
     </dependencies>
 
     <build>
