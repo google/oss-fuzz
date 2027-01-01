@@ -20,7 +20,7 @@ FROM gcr.io/oss-fuzz-base/base-builder-jvm:ubuntu-24-04
 # install maven configuration, which is also used by gradles's publishToMavenLocal
 #
 ADD maven-settings.xml ${SRC}/
-RUN apt-get install -y xmlstarlet
+RUN apt-get update && apt-get install -y xmlstarlet openjdk-25-jdk-headless
 RUN mkdir -p ~/.m2 && \
 	xmlstarlet ed \
 		-u "settings/localRepository" -v "${OUT}/m2/repository" \
@@ -47,12 +47,6 @@ WORKDIR ${SRC}
 # clone repository
 #
 RUN git clone https://bitbucket.org/connect2id/nimbus-jose-jwt.git ${LIBRARY_NAME}
-
-#
-# apply fixes
-#
-ADD *.patch ${SRC}/
-RUN cd ${SRC}/${LIBRARY_NAME} && (for i in ${SRC}/*.patch; do tr -d '\015' < $i | git apply -v; done )
 
 ADD build.sh ${SRC}/
 ADD ${LIBRARY_NAME}-fuzzer ${SRC}/${LIBRARY_NAME}-fuzzer/

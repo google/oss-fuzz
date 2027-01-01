@@ -16,7 +16,7 @@
 ################################################################################
 
 SRC_SUBDIR=""
-MVN_FLAGS="-Djavac.src.version=15 -Djavac.target.version=15 -DskipTests -Dmaven.javadoc.skip=true"
+MVN_FLAGS="-Djavac.src.version=15 -Djavac.target.version=15 -DskipTests -Dmaven.javadoc.skip=true -Dgpg.skip"
 ALL_JARS=""
 
 # Install the build servers' jazzer-api into the maven repository.
@@ -29,7 +29,8 @@ pushd "/tmp"
 popd
 
 pushd "${SRC}/${LIBRARY_NAME}/${SRC_SUBDIR}"
-	${MVN} install ${MVN_FLAGS}
+	# The library requires JDK 25 to build, but is compiled for Java 8.
+	JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64 ${MVN} install ${MVN_FLAGS}
 	CURRENT_VERSION=$(${MVN} org.apache.maven.plugins:maven-help-plugin:3.2.0:evaluate -Dexpression=project.version -q -DforceStdout)
 popd
 
