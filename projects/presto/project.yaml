@@ -7,5 +7,4 @@ main_repo: "https://github.com/prestodb/presto/"
 sanitizers:
   - address
 vendor_ccs:
-  - "yakdan@code-intelligence.com"
-  - "patrice.salathe@code-intelligence.com"
+  - "adam@adalogics.com"
