@@ -16,9 +16,18 @@
 ################################################################################
 
 # Install dependencies.
-npm install
-npm run build
-npm install --save-dev @jazzer.js/core
+# The upstream build requires Node 22 and the pnpm version pinned in package.json.
+npm install -g n
+n 22
+hash -r
+npm install -g "$(jq -r .packageManager package.json | cut -d+ -f1)"
+pnpm install
+pnpm build
+pnpm add -D --ignore-workspace-root-check --allow-build=@jazzer.js/fuzzer @jazzer.js/core
 
 # Build Fuzzers.
 compile_javascript_fuzzer redux fuzz.js -i redux --sync
+
+# Coverage builds copy $SRC while following symlinks, so remove the ones created
+# by pnpm. The copy in $OUT keeps its links.
+find $SRC/redux -type l -delete
