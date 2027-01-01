@@ -15,6 +15,8 @@
 #
 ################################################################################
 
+export JAVA_HOME="/usr/lib/jvm/java-21-openjdk-amd64"
+
 GRADLE_FLAGS="-x javadoc -x test -Dfile.encoding=UTF-8"
 MVN_FLAGS=""
 ALL_JARS=""
