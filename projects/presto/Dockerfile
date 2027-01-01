@@ -35,7 +35,6 @@ RUN git clone --depth 1 https://github.com/dvyukov/go-fuzz-corpus && \
 COPY project-parent $SRC/project-parent/
 
 RUN rm -rf $SRC/project-parent/presto
-RUN apt update && apt install -y openjdk-8-jdk
 RUN git clone --depth 1 https://github.com/prestodb/presto/ $SRC/project-parent/presto
 
 COPY build.sh $SRC/

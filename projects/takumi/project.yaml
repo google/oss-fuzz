@@ -1,0 +1,9 @@
+homepage: "https://takumi.kane.tw"
+language: rust
+primary_contact: "me@kane.tw"
+main_repo: "https://github.com/kane50613/takumi.git"
+sanitizers:
+  - address
+fuzzing_engines:
+  - libfuzzer
+base_os_version: ubuntu-24-04

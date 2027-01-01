@@ -29,7 +29,7 @@ pushd "/tmp"
 popd
 
 pushd "."
-	${MVN} install ${MVN_FLAGS}
+	${MVN} install ${MVN_FLAGS} -pl codec-http -am
 	CURRENT_VERSION=$(${MVN} org.apache.maven.plugins:maven-help-plugin:3.2.0:evaluate \
   -Dexpression=project.version -q -DforceStdout)
 popd
@@ -66,6 +66,8 @@ for fuzzer in $(find ${SRC} -name '*Fuzzer.java'); do
 	fuzzer_classname=$(echo ${stripped_path} | sed 's|/|.|g');
 	
 	# Create an execution wrapper that executes Jazzer with the correct arguments.
+	# The JCTools copy in netty is Java 6 bytecode, on which Jazzer's Unsafe hooks
+	# throw a NullPointerException. Leave out just that package.
 	
 	echo "#!/bin/sh
 # LLVMFuzzerTestOneInput Magic String required for infra/base-images/base-runner/test_all.py. DO NOT REMOVE
@@ -75,6 +77,8 @@ this_dir=\$(dirname \"\$0\")
 LD_LIBRARY_PATH=\"\$JVM_LD_LIBRARY_PATH\":\$this_dir \
 \$this_dir/jazzer_driver --agent_path=\$this_dir/jazzer_agent_deploy.jar \
 --cp=${RUNTIME_CLASSPATH} \
+--instrumentation_excludes=\"io.netty.util.internal.shaded.org.jctools.**\" \
+--custom_hook_excludes=\"io.netty.util.internal.shaded.org.jctools.**\" \
 --target_class=${fuzzer_classname} \
 --jvm_args=\"-Xmx2048m\" \
 \$@" > $OUT/${fuzzer_basename}

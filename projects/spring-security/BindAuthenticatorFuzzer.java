@@ -14,6 +14,7 @@
 //
 ////////////////////////////////////////////////////////////////////////////////
 
+import com.code_intelligence.jazzer.api.BugDetectors;
 import com.code_intelligence.jazzer.api.FuzzedDataProvider;
 import com.code_intelligence.jazzer.api.FuzzerSecurityIssueHigh;
 import org.springframework.security.ldap.DefaultSpringSecurityContextSource;
@@ -45,6 +46,9 @@ public class BindAuthenticatorFuzzer {
     }
 
     public static void fuzzerTestOneInput(FuzzedDataProvider data) {
+        // The authenticator only connects to the server started below, any other destination is a finding.
+        BugDetectors.allowNetworkConnections((host, port) -> host.equals("localhost") && port == 1234);
+
         String username = data.consumeString(100);
         String password = data.consumeRemainingAsString();
 

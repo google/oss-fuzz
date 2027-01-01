@@ -28,7 +28,8 @@ pushd "/tmp"
 popd
 
 pushd "${SRC}/${LIBRARY_NAME}"
-	${MVN} install ${MVN_FLAGS}
+	# only the modules the fuzzer depends on; -am does not pick up the resource bundle
+	${MVN} install ${MVN_FLAGS} -am -pl modules/resource-bundle,modules/kernel,modules/adb,modules/jaxws,modules/transport/http,modules/transport/local
 	CURRENT_VERSION=$(${MVN} org.apache.maven.plugins:maven-help-plugin:3.2.0:evaluate -Dexpression=project.version -q -DforceStdout)
 popd
 
@@ -49,7 +50,7 @@ RUNTIME_CLASSPATH=$(echo $ALL_JARS | xargs printf -- "\$this_dir/%s:"):\$this_di
 
 MVN_FUZZERS_PREFIX="src/main/java"
 
-for fuzzer in $(find ${SRC} -name '*Fuzzer.java'); do
+for fuzzer in $(find ${SRC}/${LIBRARY_NAME}-fuzzer -name '*Fuzzer.java'); do
 	# Find our fuzzer inside the maven structure
 	stripped_path=$(echo ${fuzzer} | sed \
 		-e 's|^.*src/main/java/\(.*\).java$|\1|' \

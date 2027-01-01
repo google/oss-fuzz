@@ -19,7 +19,8 @@ PROJECT=opencsv
 PROJECT_GROUP_ID=com.opencsv
 PROJECT_ARTIFACT_ID=opencsv
 MAIN_REPOSITORY=https://git.code.sf.net/p/opencsv/source/
-MAVEN_ARGS="-Djavac.src.version=11 -Djavac.target.version=11 -Denforcer.skip=true -DskipTests -Dgpg.skip"
+# Upstream builds with JDK 8, where the jpms profile (module-info.java) is inactive.
+MAVEN_ARGS="-Djavac.src.version=11 -Djavac.target.version=11 -Denforcer.skip=true -DskipTests -Dgpg.skip -P !jpms"
 
 function set_project_version_in_fuzz_targets_dependency {
   PROJECT_VERSION=$(cd $PROJECT && $MVN org.apache.maven.plugins:maven-help-plugin:3.2.0:evaluate -Dexpression=project.version -q -DforceStdout)

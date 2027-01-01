@@ -9,4 +9,4 @@ sanitizers:
 - address
 - undefined
 vendor_ccs:
-- norbert.schneider@code-intelligence.com
+- adam@adalogics.com

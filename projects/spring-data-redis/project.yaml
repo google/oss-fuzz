@@ -9,6 +9,3 @@ sanitizers:
   - address
 auto_ccs:
   - "wilkinsona@vmware.com"
-vendor_ccs:
-  - "yakdan@code-intelligence.com"
-  - "patrice.salathe@code-intelligence.com"

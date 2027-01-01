@@ -19,24 +19,12 @@
 ALL_JARS=""
 
 pushd "${SRC}/groovy"
-  ./gradlew shadowJar --info
-  JAR_PATH=$(find ./build/libs/ -name "groovy-*.jar" | head -n 1)
-  if [[ -f $JAR_PATH ]]; then
-    cp -v "$JAR_PATH" "$OUT/groovy.jar"
-    ALL_JARS="${ALL_JARS} groovy.jar"
-  else
-    echo "Error: No JAR file found in ./build/libs/"
-    exit 1
-  fi
-
-
-  if ls ./subprojects/groovy-test/build/libs/groovy-test-*-SNAPSHOT-all.jar 1> /dev/null 2>&1; then
-    cp -v ./subprojects/groovy-test/build/libs/groovy-test-*-SNAPSHOT-all.jar "$OUT/groovy-test.jar"
-    ALL_JARS="${ALL_JARS} groovy-test.jar"
-  else
-    echo "Error: ./subprojects/groovy-test/build/libs/groovy-test-*-SNAPSHOT-all.jar not found"
-    exit 1
-  fi
+  ./gradlew --init-script "$SRC/copy-runtime-classpath.gradle" :groovy-test:copyRuntimeClasspath --info
+  # Groovy itself, groovy-test and their dependencies (junit etc.).
+  for jar in ./subprojects/groovy-test/build/runtime-classpath/*.jar; do
+    cp -v "$jar" "$OUT/"
+    ALL_JARS="${ALL_JARS} $(basename "$jar")"
+  done
 popd
 
 # The classpath at build-time includes the project jars in $OUT as well as the

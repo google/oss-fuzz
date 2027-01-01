@@ -29,10 +29,17 @@ pushd "/tmp"
 popd
 
 CURRENT_VERSION="0.1"
-pushd "${SRC}"
-	. ${SRC}/build-jdk.sh
-	. ${SRC}/enable-jdk.sh
-	install -v ${SRC}/enable-jdk.sh ${OUT}/enable-jdk.sh
+export JAVA_HOME="$OUT/open-jdk-25"
+mkdir -p $JAVA_HOME
+rsync -aL --exclude=*.zip "/usr/lib/jvm/java-25-openjdk-amd64/" "$JAVA_HOME"
+
+# Jazzer cannot instrument the class files of a JDK built from the current master. So build
+# only the java.xml module, which contains StAX, and patch it into JDK 25 at runtime.
+pushd "${SRC}/jdk/src/java.xml/share/classes"
+	$JAVA_HOME/bin/javac -nowarn -encoding UTF-8 --patch-module java.xml=. -d ${SRC}/java.xml \
+		$(find . -name '*.java' ! -name module-info.java)
+	rsync -a --exclude=*.java ./ ${SRC}/java.xml/
+	$JAVA_HOME/bin/jar cf ${OUT}/java.xml.jar -C ${SRC}/java.xml .
 popd
 
 pushd "${SRC}/${LIBRARY_NAME}-fuzzer"
@@ -72,13 +79,13 @@ for fuzzer in $(find ${SRC} -name '*Fuzzer.java'); do
 # LLVMFuzzerTestOneInput Magic String required for infra/base-images/base-runner/test_all.py. DO NOT REMOVE
 
 this_dir=\$(dirname \"\$0\")
-. \${this_dir}/enable-jdk.sh
-LD_LIBRARY_PATH=\"\$JVM_LD_LIBRARY_PATH\":\$this_dir \
+JAVA_HOME=\"\$this_dir/open-jdk-25/\" \
+LD_LIBRARY_PATH=\"\$this_dir/open-jdk-25/lib/server\":\$this_dir \
 \$this_dir/jazzer_driver --agent_path=\$this_dir/jazzer_agent_deploy.jar \
 --cp=${RUNTIME_CLASSPATH} \
 --target_class=${fuzzer_classname} \
---jvm_args=\"-Xmx2048m\" \
---instrumentation_includes=\"javax.xml.stream.**\" \
+--jvm_args=\"-Xmx2048m:--patch-module=java.xml=\$this_dir/java.xml.jar\" \
+--instrumentation_includes=\"javax.xml.stream.**:com.sun.org.apache.xerces.internal.**:com.sun.xml.internal.stream.**\" \
 \$@" > $OUT/${fuzzer_basename}
 	chmod u+x $OUT/${fuzzer_basename}
 done

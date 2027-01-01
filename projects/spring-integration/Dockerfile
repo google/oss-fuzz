@@ -16,7 +16,7 @@
 
 FROM gcr.io/oss-fuzz-base/base-builder-jvm:ubuntu-24-04
 
-RUN apt update && apt install -y openjdk-17-jdk
+RUN apt update && apt install -y openjdk-17-jdk openjdk-25-jdk-headless
 
 RUN git clone --depth 1 https://github.com/spring-projects/spring-integration spring-integration     # or use other version control
 
@@ -30,5 +30,4 @@ RUN git clone --depth 1 https://github.com/dvyukov/go-fuzz-corpus && \
 
 COPY build.sh $SRC/
 COPY *.java $SRC/
-COPY *.patch $SRC/
 WORKDIR spring-integration

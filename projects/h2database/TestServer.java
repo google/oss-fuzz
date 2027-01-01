@@ -1,3 +1,20 @@
+// Copyright 2022 Google LLC
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+////////////////////////////////////////////////////////////////////////////////
+
+import com.code_intelligence.jazzer.api.BugDetectors;
 import com.code_intelligence.jazzer.api.FuzzedDataProvider;
 import com.code_intelligence.jazzer.api.FuzzerSecurityIssueHigh;
 import org.h2.tools.Server;
@@ -36,7 +53,10 @@ public class TestServer {
 		m_password = password;
 
 		String args[] = new String[]{ "-tcpPassword", g_shutdownPassword, "-ifNotExists", "-tcpDaemon" };
-		m_server = Server.createTcpServer(args).start();
+		m_server = Server.createTcpServer(args);
+		// connecting to our own server is expected, connections to anywhere else are still reported
+		BugDetectors.allowNetworkConnections((host, port) -> port == m_server.getPort());
+		m_server.start();
 		diagnostic("Server started");
 
 		try {

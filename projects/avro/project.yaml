@@ -6,7 +6,4 @@ main_repo: "https://github.com/apache/avro"
 sanitizers:
   - address
 primary_contact: "martin.grigorov@gmail.com"
-vendor_ccs:
-  - "yakdan@code-intelligence.com"
-  - "patrice.salathe@code-intelligence.com"
 base_os_version: ubuntu-24-04

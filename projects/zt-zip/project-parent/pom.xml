@@ -9,7 +9,6 @@
   <packaging>pom</packaging>
 
   <modules>
-    <module>zt-zip</module>
     <module>fuzz-targets</module>
   </modules>
 

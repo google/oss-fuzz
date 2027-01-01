@@ -38,6 +38,7 @@ import java.util.*;
 import java.util.function.Function;
 import reactor.core.publisher.Mono;
 import org.springframework.beans.InvalidPropertyException;
+import org.springframework.beans.InvalidPropertyPathException;
 
 public class BindStatusFuzzer {
 	public static void fuzzerTestOneInput(FuzzedDataProvider data) {
@@ -63,7 +64,7 @@ public class BindStatusFuzzer {
 			bindStatus.getErrors();
 			bindStatus.getErrorMessages();
 			bindStatus.getPath();
-		} catch (IllegalStateException | InvalidPropertyException e) {}
+		} catch (IllegalStateException | InvalidPropertyException | InvalidPropertyPathException e) {}
 	}
 
 	// Mocked classes

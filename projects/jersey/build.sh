@@ -15,6 +15,7 @@
 #
 ################################################################################
 
+export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
 MAVEN_ARGS="-Djavac.src.version=15 -Djavac.target.version=15 -DskipTests"
 $MVN package org.apache.maven.plugins:maven-dependency-plugin:3.6.1:copy -Dartifact=org.osgi:org.osgi.core:6.0.0 -DoutputDirectory=. $MAVEN_ARGS -Pstaging
 CURRENT_VERSION=$($MVN org.apache.maven.plugins:maven-help-plugin:3.2.0:evaluate \
@@ -39,7 +40,7 @@ RUNTIME_CLASSPATH=$(echo $ALL_JARS | xargs printf -- "\$this_dir/%s:"):\$this_di
 
 for fuzzer in $(find $SRC -name '*Fuzzer.java'); do
   fuzzer_basename=$(basename -s .java $fuzzer)
-  javac -cp $BUILD_CLASSPATH -d $OUT -encoding UTF-8 $fuzzer
+  javac --release 17 -cp $BUILD_CLASSPATH -d $OUT -encoding UTF-8 $fuzzer
 
   # Create an execution wrapper that executes Jazzer with the correct arguments.
   echo "#!/bin/bash

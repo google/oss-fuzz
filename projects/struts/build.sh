@@ -16,7 +16,7 @@
 ################################################################################
 
 SRC_SUBDIR=""
-MVN_FLAGS="-DskipTests"
+MVN_FLAGS="-DskipTests -DskipITs"
 ALL_JARS=""
 FUZZER_VERSION=1.1
 

@@ -30,6 +30,10 @@ function set_project_version_in_fuzz_targets_dependency {
     # set dependency project version in fuzz-targets
     (cd fuzz-targets && $MVN versions:use-dep-version -Dincludes=$PROJECT_GROUP_ID$dependency -DdepVersion=$PROJECT_VERSION -DforceVersion=true)
   done
+
+  # the fuzz targets use hadoop-common directly, set the version hive is built with
+  HADOOP_VERSION=$(cd $PROJECT && $MVN org.apache.maven.plugins:maven-help-plugin:3.2.0:evaluate -Dexpression=hadoop.version -q -DforceStdout)
+  (cd fuzz-targets && $MVN versions:use-dep-version -Dincludes=org.apache.hadoop:hadoop-common -DdepVersion=$HADOOP_VERSION -DforceVersion=true)
 }
 
 cd project-parent
@@ -51,18 +55,30 @@ else
   # Move seed corpus and dictionary.
   # mv $SRC/{*.zip,*.dict} $OUT
 
+  # Hive's classes need Java 21, which the runner does not have, so ship the JDK.
+  mkdir -p $OUT/open-jdk-21
+  rsync -aL --exclude=*.zip --exclude 'lib/security/blacklisted.certs' "$JAVA_HOME/" "$OUT/open-jdk-21"
+
   set_project_version_in_fuzz_targets_dependency
 
-  #install
-  (cd $PROJECT && $MVN install -pl '!:metastore-tools-common,!:hive-metastore-benchmarks' $MAVEN_ARGS -Dmaven.repo.local=$OUT/m2)
-  $MVN -pl fuzz-targets install -Dmaven.repo.local=$OUT/m2
+  #install only the modules the fuzzers depend on
+  (cd $PROJECT && $MVN install -pl common,serde -am $MAVEN_ARGS -Dmaven.repo.local=$SRC/m2)
+  $MVN -pl fuzz-targets install -Dmaven.repo.local=$SRC/m2
 
   # build classpath
-  $MVN -pl fuzz-targets dependency:build-classpath -Dmdep.outputFile=cp.txt -Dmaven.repo.local=$OUT/m2
+  $MVN -pl fuzz-targets dependency:build-classpath -Dmdep.outputFile=cp.txt -Dmaven.repo.local=$SRC/m2
+  # ship only the jars on the runtime classpath, not the whole maven repository
+  for jar in $(tr ':' ' ' < fuzz-targets/cp.txt); do
+    install -D -m 644 $jar $OUT/m2/${jar#$SRC/m2/}
+  done
   cp -r $SRC/project-parent/fuzz-targets/target/test-classes/ $OUT/test-classes
-  RUNTIME_CLASSPATH_ABSOLUTE="$(cat fuzz-targets/cp.txt):$OUT/test-classes"
+  RUNTIME_CLASSPATH_ABSOLUTE="$(sed "s|$SRC/m2|$OUT/m2|g" fuzz-targets/cp.txt):$OUT/test-classes"
   # replace $OUT with placeholder $this_dir that will be dissolved at runtime
   RUNTIME_CLASSPATH=$(echo $RUNTIME_CLASSPATH_ABSOLUTE | sed "s|$OUT|\$this_dir|g")
+
+  # Hive needs these --add-opens flags on Java 17 and newer, take them from its own list
+  ADD_OPENS=$(grep -oE -e '--add-opens=[^" ]+=ALL-UNNAMED' $PROJECT/common/src/java/org/apache/hadoop/hive/common/JavaVersionUtils.java)
+  ADD_OPENS=${ADD_OPENS//$'\n'/:}
 
   for fuzzer in $(find $SRC/project-parent -name '*Fuzzer.java'); do
     fuzzer_basename=$(basename -s .java $fuzzer)
@@ -76,11 +92,12 @@ else
   else
     mem_settings='-Xmx2048m:-Xss1024k'
   fi
-  LD_LIBRARY_PATH=\"$JVM_LD_LIBRARY_PATH\":\$this_dir \
+  JAVA_HOME=\"\$this_dir/open-jdk-21\" \
+LD_LIBRARY_PATH=\"\$this_dir/open-jdk-21/lib/server\":\$this_dir \
 \$this_dir/jazzer_driver --agent_path=\$this_dir/jazzer_agent_deploy.jar \
 --cp=$RUNTIME_CLASSPATH \
 --target_class=com.example.$fuzzer_basename \
---jvm_args=\"\$mem_settings\" \
+--jvm_args=\"\$mem_settings:$ADD_OPENS\" \
 --instrumentation_includes=\"com.**:org.**\" \
 \$@" > $OUT/$fuzzer_basename
     chmod u+x $OUT/$fuzzer_basename

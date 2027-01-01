@@ -20,7 +20,7 @@ PROJECT_GROUP_ID=org.apache.hadoop
 PROJECT_ARTIFACT_ID=hadoop
 MAIN_REPOSITORY=https://github.com/apache/hadoop/
 
-MAVEN_ARGS="-Djavac.src.version=11 -Djavac.target.version=11 -DskipTests"
+MAVEN_ARGS="-Djavac.src.version=11 -Djavac.target.version=11 -DskipTests -pl :hadoop-common -am"
 
 function set_project_version_in_fuzz_targets_dependency {
   PROJECT_VERSION=$(cd $PROJECT && $MVN org.apache.maven.plugins:maven-help-plugin:3.2.0:evaluate -Dexpression=project.version -q -DforceStdout)

@@ -17,15 +17,13 @@
 
 mv $SRC/{*.zip,*.dict} $OUT
 
-export JAVA_HOME="$OUT/open-jdk-11"
-mkdir -p $JAVA_HOME
-rsync -aL --exclude=*.zip --exclude 'lib/security/blacklisted.certs' "/usr/lib/jvm/java-11-openjdk-amd64/" "$JAVA_HOME"
+export JAVA_HOME="/usr/lib/jvm/java-21-openjdk-amd64"
 
 patch build.gradle build.patch
 
-./gradlew shadowJar
+./gradlew :retrofit:shadowJar :retrofit:test-helpers:shadowJar :samples:shadowJar
 
-cp $SRC/retrofit/retrofit/build/libs/retrofit-2.10.0-SNAPSHOT-all.jar $OUT/retrofit.jar
+cp $SRC/retrofit/retrofit/build/libs/retrofit-all.jar $OUT/retrofit.jar
 cp $SRC/retrofit/samples/build/libs/samples-all.jar $OUT/samples-all.jar
 cp $SRC/retrofit/retrofit/test-helpers/build/libs/test-helpers-all.jar $OUT/test-helpers-all.jar
 
@@ -54,8 +52,7 @@ if [[ \"\$@\" =~ (^| )-runs=[0-9]+($| ) ]]; then
 else
   mem_settings='-Xmx2048m:-Xss1024k'
 fi
-JAVA_HOME=\"\$this_dir/open-jdk-11/\" \
-LD_LIBRARY_PATH=\"\$this_dir/open-jdk-11/lib/server\":\$this_dir \
+LD_LIBRARY_PATH=\"$JVM_LD_LIBRARY_PATH\":\$this_dir \
 \$this_dir/jazzer_driver --agent_path=\$this_dir/jazzer_agent_deploy.jar \
 --cp=$RUNTIME_CLASSPATH \
 --target_class=retrofit2.$fuzzer_basename \

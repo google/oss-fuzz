@@ -16,6 +16,8 @@
 ################################################################################
 
 cd api
+# The test compilation reads the UTF-8 main sources in the platform encoding.
+export LC_ALL=C.UTF-8
 MAVEN_ARGS="-DskipTests -Djavac.src.version=15 -Djavac.target.version=15"
 $MVN package org.apache.maven.plugins:maven-shade-plugin:3.2.4:shade $MAVEN_ARGS
 CURRENT_VERSION=$($MVN org.apache.maven.plugins:maven-help-plugin:3.2.0:evaluate \

@@ -16,11 +16,14 @@
 
 FROM gcr.io/oss-fuzz-base/base-builder-jvm:ubuntu-24-04
 
-RUN curl -L https://archive.apache.org/dist/maven/maven-3/3.9.11/binaries/apache-maven-3.9.11-bin.zip -o maven.zip && \
+RUN curl -L https://archive.apache.org/dist/maven/maven-3/3.9.16/binaries/apache-maven-3.9.16-bin.zip -o maven.zip && \
 unzip maven.zip -d $SRC/maven && \
 rm -rf maven.zip
 
-ENV MVN $SRC/maven/apache-maven-3.9.11/bin/mvn
+ENV MVN $SRC/maven/apache-maven-3.9.16/bin/mvn
+
+# jersey-common has Java 21 sources next to its Java 17 baseline.
+RUN apt-get update && apt-get install -y openjdk-21-jdk-headless
 
 RUN git clone --depth 1 https://github.com/eclipse-ee4j/jersey
 

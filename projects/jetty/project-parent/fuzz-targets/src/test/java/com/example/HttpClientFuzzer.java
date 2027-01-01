@@ -19,14 +19,18 @@ package com.example;
 
 import com.code_intelligence.jazzer.api.FuzzedDataProvider;
 import com.code_intelligence.jazzer.junit.FuzzTest;
-import org.eclipse.jetty.client.api.ContentResponse;
-import org.eclipse.jetty.client.util.BytesRequestContent;
-import org.eclipse.jetty.server.handler.AbstractHandler;
+import org.eclipse.jetty.client.BytesRequestContent;
+import org.eclipse.jetty.client.ContentResponse;
+import org.eclipse.jetty.http.HttpHeader;
+import org.eclipse.jetty.io.Content;
+import org.eclipse.jetty.server.Handler;
+import org.eclipse.jetty.server.Request;
+import org.eclipse.jetty.server.Response;
+import org.eclipse.jetty.util.Callback;
 
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.ByteBuffer;
 import java.util.concurrent.TimeUnit;
 
 
@@ -42,17 +46,18 @@ public class HttpClientFuzzer extends AbstractHttpClientServerTest {
 
             String paramName = name;
             String paramValue = value;
-            start(scenario, new AbstractHandler() {
+            start(scenario, new Handler.Abstract() {
                 @Override
-                public void handle(String target, org.eclipse.jetty.server.Request baseRequest, HttpServletRequest request, HttpServletResponse response) throws IOException {
-                    baseRequest.setHandled(true);
-                    consume(request.getInputStream(), true);
-                    String value = request.getParameter(paramName);
+                public boolean handle(Request request, Response response, Callback callback) throws Exception {
+                    consume(Content.Source.asInputStream(request), true);
+                    String value = Request.getParameters(request).getValue(paramName);
                     if (paramValue.equals(value)) {
-                        response.setCharacterEncoding("UTF-8");
-                        response.setContentType("text/plain");
-                        response.getOutputStream().write(content);
+                        response.getHeaders().put(HttpHeader.CONTENT_TYPE, "text/plain;charset=UTF-8");
+                        response.write(true, ByteBuffer.wrap(content), callback);
+                    } else {
+                        callback.succeeded();
                     }
+                    return true;
                 }
             });
 

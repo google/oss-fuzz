@@ -40,8 +40,8 @@
 			<version>${apiVersion}</version>
 		</dependency>
 		<dependency>
-			<groupId>org.glassfish.web</groupId>
-			<artifactId>jakarta.servlet.jsp.jstl</artifactId>
+			<groupId>org.glassfish.wasp</groupId>
+			<artifactId>wasp</artifactId>
 			<version>${implVersion}</version>
 		</dependency>
 

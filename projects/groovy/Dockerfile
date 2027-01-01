@@ -17,9 +17,7 @@
 FROM gcr.io/oss-fuzz-base/base-builder-jvm:ubuntu-24-04
 
 RUN git clone https://github.com/apache/groovy.git
-COPY *.diff $SRC/
-RUN cd groovy && tr -d '\015' < $SRC/add-shadow-to-test.diff | git apply
 
-COPY build.sh $SRC/
+COPY build.sh *.gradle $SRC/
 COPY *.java $SRC/
 WORKDIR $SRC/groovy

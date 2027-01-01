@@ -20,6 +20,8 @@ RUN curl -L https://archive.apache.org/dist/maven/maven-3/3.6.3/binaries/apache-
 unzip maven.zip -d $SRC/maven && \
 rm -rf maven.zip
 
+RUN apt-get update && apt-get install -y openjdk-8-jdk-headless
+
 ENV MVN $SRC/maven/apache-maven-3.6.3/bin/mvn
 
 WORKDIR ${SRC}
@@ -27,8 +29,6 @@ WORKDIR ${SRC}
 # clone repository
 #
 RUN git clone https://github.com/qos-ch/reload4j
-COPY remove-jdk8-cap.diff $SRC/
-RUN  cd reload4j && (for i in ${SRC}/remove-jdk8-cap.diff; do tr -d '\015' < $i | git apply; done )
 
 ADD pom.xml build.sh ${SRC}/
 ADD src/ ${SRC}/src/

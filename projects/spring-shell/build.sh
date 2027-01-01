@@ -20,19 +20,17 @@ mkdir -p $JAVA_HOME
 rsync -aL --exclude=*.zip "/usr/lib/jvm/java-17-openjdk-amd64/" "$JAVA_HOME"
 JVM_LD_LIBRARY_PATH="${JAVA_HOME}/lib/server"
 
-CURRENT_VERSION=$(./gradlew properties --no-daemon --console=plain | sed -nr "s/^version:\ (.*)/\1/p")
+# spring-shell-jline holds the table and completion classes and depends on spring-shell-core.
+$MVN -B package dependency:copy-dependencies -pl spring-shell-jline -am \
+  -Dmaven.test.skip=true -Dmaven.source.skip=true -Dmaven.javadoc.skip=true \
+  -DincludeScope=runtime -DoutputDirectory="$SRC/deps"
 
 ALL_JARS=""
 
-function install_shadowJar {
-  ./gradlew shadowJar --build-file spring-$1/spring-$1.gradle -x javadoc -x test
-  install -v "spring-$1/build/libs/spring-$1-${CURRENT_VERSION}-all.jar" "$OUT/spring-$1.jar";
-  ALL_JARS="${ALL_JARS} spring-$1.jar";
-}
-
-install_shadowJar shell-core;
-install_shadowJar shell-standard;
-install_shadowJar shell-table;
+for jar in spring-shell-jline/target/spring-shell-jline-*.jar "$SRC"/deps/*.jar; do
+  install -v "$jar" "$OUT/"
+  ALL_JARS="${ALL_JARS} $(basename "$jar")"
+done
 
 # The classpath at build-time includes the project jars in $OUT as well as the
 # Jazzer API.
@@ -53,12 +51,12 @@ function create_fuzz_targets() {
     echo "#!/bin/bash
     # LLVMFuzzerTestOneInput for fuzzer detection.
     this_dir=\$(dirname \"\$0\")
-    JAVA_HOME=\"\$this_dir/open-jdk-17/\" \
     if [[ \"\$@\" =~ (^| )-runs=[0-9]+($| ) ]]; then
       mem_settings='-Xmx1900m:-Xss900k'
     else
       mem_settings='-Xmx2048m:-Xss1024k'
     fi
+    JAVA_HOME=\"\$this_dir/open-jdk-17/\" \
     LD_LIBRARY_PATH=\"\$this_dir/open-jdk-17/lib/server\":\$this_dir \
     \$this_dir/jazzer_driver --agent_path=\$this_dir/jazzer_agent_deploy.jar \
     --cp=$RUNTIME_CLASSPATH \

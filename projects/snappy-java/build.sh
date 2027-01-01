@@ -16,7 +16,7 @@
 ################################################################################
 
 make
-cp target/snappy-java-*.jar $OUT/snappy-java.jar
+cp target/out/jvm/u/snappy-java/snappy-java-*.jar $OUT/snappy-java.jar
 
 ALL_JARS="snappy-java.jar"
 

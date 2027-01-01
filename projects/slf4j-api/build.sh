@@ -16,7 +16,7 @@
 ################################################################################
 
 MAVEN_ARGS="-DskipTests -Djavac.src.version=15 -Djavac.target.version=15"
-$MVN package org.apache.maven.plugins:maven-shade-plugin:3.2.4:shade $MAVEN_ARGS
+$MVN package $MAVEN_ARGS
 CURRENT_VERSION=$($MVN org.apache.maven.plugins:maven-help-plugin:3.2.0:evaluate \
  -Dexpression=project.version -q -DforceStdout)
 cp "slf4j-api/target/slf4j-api-$CURRENT_VERSION.jar" $OUT/slf4j-api.jar

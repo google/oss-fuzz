@@ -17,7 +17,11 @@
 
 SRC_SUBDIR=""
 #MVN_FLAGS="-Djavac.src.version=17 -Djavac.target.version=17 -DskipTests -Drt.equinox.binaries.loc=${SRC}/equinox.binaries"
-MVN_FLAGS="-DskipTests -Drt.equinox.binaries.loc=${SRC}/equinox.binaries -Pbuild-individual-bundles -Pbree-libs -Papi-check -Dcompare-version-with-baselines.skip=false -Dproject.build.sourceEncoding=UTF-8 -Dmaven.test.failure.ignore=true"
+AGGREGATOR="${SRC}/eclipse.platform.releng.aggregator"
+# The parent pom asks for a snapshot of tycho, use the release that bootstraps the upstream build instead.
+TYCHO_VERSION=$(xmlstarlet sel -t -v "//extension[artifactId='tycho-build']/version" ${AGGREGATOR}/.mvn/extensions.xml)
+# Without tycho.baseline.replace=none, tycho replaces the jar built here with a prebuilt one from download.eclipse.org.
+MVN_FLAGS="-DskipTests -Drt.equinox.binaries.loc=${SRC}/equinox.binaries -Pbuild-individual-bundles -Dtycho.version=${TYCHO_VERSION} -Dtycho.baseline.replace=none -Dproject.build.sourceEncoding=UTF-8 -Dmaven.test.failure.ignore=true"
 ALL_JARS=""
 
 # Install the build servers' jazzer-api into the maven repository.
@@ -29,14 +33,21 @@ pushd "/tmp"
 		-Dpackaging=jar
 popd
 
-# Build needs to be run in the CVSROOT
+# Install the parent pom and the target platform
+for module in eclipse-platform-parent eclipse.platform.releng.prereqs.sdk; do
+	pushd "${AGGREGATOR}/${module}"
+		${MVN} install ${MVN_FLAGS}
+	popd
+done
+
+# Build needs to be run in the CVSROOT, the fuzzers only use org.eclipse.osgi
 pushd "${SRC}/${LIBRARY_NAME}/${SRC_SUBDIR}"
-	${MVN} install ${MVN_FLAGS}
+	${MVN} install -pl bundles/org.eclipse.osgi -am ${MVN_FLAGS}
 popd
 
 # ... while the subprojects have varying versions
 pushd "${SRC}/${LIBRARY_NAME}/bundles/org.eclipse.osgi"
-	CURRENT_VERSION=$(${MVN} org.apache.maven.plugins:maven-help-plugin:3.2.0:evaluate -Dexpression=project.version -q -DforceStdout)
+	CURRENT_VERSION=$(${MVN} org.apache.maven.plugins:maven-help-plugin:3.2.0:evaluate -Dexpression=project.version -q -DforceStdout ${MVN_FLAGS})
 popd
 
 pushd "${SRC}/${LIBRARY_NAME}-fuzzer"

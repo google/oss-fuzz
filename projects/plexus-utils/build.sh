@@ -18,12 +18,19 @@
 mv $SRC/{*.zip,*.dict} $OUT
 
 MAVEN_ARGS="-DskipTests -Djavac.src.version=15 -Djavac.target.version=15"
-$MVN package org.apache.maven.plugins:maven-shade-plugin:3.2.4:shade $MAVEN_ARGS
+$MVN package $MAVEN_ARGS
 CURRENT_VERSION=$($MVN org.apache.maven.plugins:maven-help-plugin:3.2.0:evaluate \
  -Dexpression=project.version -q -DforceStdout)
 cp "target/plexus-utils-$CURRENT_VERSION.jar" $OUT/plexus-utils.jar
 
-ALL_JARS="plexus-utils.jar"
+# The fuzzed XML classes moved from plexus-utils to plexus-xml. Build them from
+# source, otherwise Maven only provides a released jar.
+$MVN -f $SRC/plexus-xml package $MAVEN_ARGS
+CURRENT_VERSION=$($MVN -f $SRC/plexus-xml org.apache.maven.plugins:maven-help-plugin:3.2.0:evaluate \
+ -Dexpression=project.version -q -DforceStdout)
+cp "$SRC/plexus-xml/target/plexus-xml-$CURRENT_VERSION.jar" $OUT/plexus-xml.jar
+
+ALL_JARS="plexus-utils.jar plexus-xml.jar"
 
 # The classpath at build-time includes the project jars in $OUT as well as the
 # Jazzer API.

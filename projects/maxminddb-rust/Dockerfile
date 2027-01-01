@@ -1,5 +1,4 @@
-#!/bin/bash -eu
-# Copyright 2023 Google LLC
+# Copyright 2026 Google LLC
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -14,13 +13,9 @@
 # limitations under the License.
 #
 ################################################################################
+FROM gcr.io/oss-fuzz-base/base-builder-rust:ubuntu-24-04
 
-if ! test -e ${OUT}/jdk.tar.xz; then
-	pushd ${SRC}/jdk
-		bash configure --build x86_64-linux-gnu --disable-warnings-as-errors
-		make images
-		pushd ${SRC}/jdk/build/linux-x86_64-server-release/images
-			tar cf ${OUT}/jdk.tar.xz jdk
-		popd
-	popd
-fi
+RUN git clone --depth 1 --recurse-submodules --shallow-submodules https://github.com/oschwald/maxminddb-rust
+
+COPY build.sh $SRC/
+WORKDIR $SRC/maxminddb-rust

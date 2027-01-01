@@ -19,5 +19,8 @@
 npm install
 npm install --save-dev @jazzer.js/core
 
+# The dist/ bundle is no longer checked in upstream.
+npm run build
+
 # Build Fuzzers.
 compile_javascript_fuzzer pako fuzz.js --sync
