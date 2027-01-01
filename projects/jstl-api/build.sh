@@ -19,6 +19,11 @@ SRC_SUBDIR=""
 MVN_FLAGS="-Djavac.src.version=15 -Djavac.target.version=15 -DskipTests"
 ALL_JARS=""
 
+# jstl-api is compiled for Java 21, which the runner does not have.
+export JAVA_HOME="$OUT/open-jdk-21"
+mkdir -p $JAVA_HOME
+rsync -aL --exclude=*.zip --exclude 'lib/security/blacklisted.certs' "/usr/lib/jvm/java-21-openjdk-amd64/" "$JAVA_HOME"
+
 # Install the build servers' jazzer-api into the maven repository.
 pushd "/tmp"
 	${MVN} install:install-file -Dfile=${JAZZER_API_PATH} \
@@ -33,11 +38,16 @@ pushd "${SRC}/${LIBRARY_NAME}/${SRC_SUBDIR}"
 	CURRENT_VERSION=$(${MVN} org.apache.maven.plugins:maven-help-plugin:3.2.0:evaluate -Dexpression=project.version -q -DforceStdout)
 popd
 
+# The implementation lives in WaSP.
+pushd "${SRC}/wasp"
+	${MVN} install -pl impl ${MVN_FLAGS}
+popd
+
 #this package uses multiple versions [...]
 pushd "${SRC}/${LIBRARY_NAME}/api"
 	CURRENT_VERSION_API=$(${MVN} org.apache.maven.plugins:maven-help-plugin:3.2.0:evaluate -Dexpression=project.version -q -DforceStdout)
 popd
-pushd "${SRC}/${LIBRARY_NAME}/impl"
+pushd "${SRC}/wasp/impl"
 	CURRENT_VERSION_IMPL=$(${MVN} org.apache.maven.plugins:maven-help-plugin:3.2.0:evaluate -Dexpression=project.version -q -DforceStdout)
 popd
 
@@ -82,7 +92,8 @@ for fuzzer in $(find ${SRC} -name '*Fuzzer.java'); do
 
 
 this_dir=\$(dirname \"\$0\")
-LD_LIBRARY_PATH=\"\$JVM_LD_LIBRARY_PATH\":\$this_dir \
+JAVA_HOME=\"\$this_dir/open-jdk-21/\" \
+LD_LIBRARY_PATH=\"\$this_dir/open-jdk-21/lib/server\":\$this_dir \
 \$this_dir/jazzer_driver --agent_path=\$this_dir/jazzer_agent_deploy.jar \
 --cp=${RUNTIME_CLASSPATH} \
 --target_class=${fuzzer_classname} \
