@@ -49,10 +49,6 @@ else
   # Move seed corpus and dictionary.
   mv $SRC/{*.zip,*.dict} $OUT
 
-  export JAVA_HOME="$OUT/open-jdk-11"
-  mkdir -p $JAVA_HOME
-  rsync -aL --copy-links --exclude=blacklisted.certs --exclude=*.zip "/usr/lib/jvm/java-11-openjdk-amd64/" "$JAVA_HOME"
-
   set_project_version_in_fuzz_targets_dependency
 
   #install
@@ -85,7 +81,6 @@ else
     mem_settings='-Xmx2048m:-Xss1024k'
   fi
   this_dir=\$(dirname \"\$0\")
-  JAVA_HOME=\"\$this_dir/open-jdk-11/\" \
 LD_LIBRARY_PATH=\"$JVM_LD_LIBRARY_PATH\":\$this_dir \
 \$this_dir/jazzer_driver --agent_path=\$this_dir/jazzer_agent_deploy.jar \
 --cp=$RUNTIME_CLASSPATH \
