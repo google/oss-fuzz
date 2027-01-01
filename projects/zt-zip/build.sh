@@ -20,10 +20,10 @@ PROJECT_GROUP_ID=org.zeroturnaround
 PROJECT_ARTIFACT_ID=zt-zip
 MAIN_REPOSITORY=https://github.com/zeroturnaround/zt-zip/
 
-MAVEN_ARGS="-Djavac.src.version=11 -Djavac.target.version=11 -DskipTests"
+GRADLE_ARGS="-x javadoc"
 
 function set_project_version_in_fuzz_targets_dependency {
-  PROJECT_VERSION=$(cd $PROJECT && $MVN org.apache.maven.plugins:maven-help-plugin:3.2.0:evaluate -Dexpression=project.version -q -DforceStdout)
+  PROJECT_VERSION=$(cd $PROJECT && ./gradlew -q properties --property version | sed -n 's/^version: //p')
   # set dependency project version in fuzz-targets
   (cd fuzz-targets && $MVN versions:use-dep-version -Dincludes=$PROJECT_GROUP_ID:$PROJECT_ARTIFACT_ID -DdepVersion=$PROJECT_VERSION -DforceVersion=true)
 }
@@ -40,21 +40,23 @@ if [[ -v LOCAL_DEV ]]; then
   set_project_version_in_fuzz_targets_dependency
 
   #install
-  (cd $PROJECT && $MVN install $MAVEN_ARGS)
+  (cd $PROJECT && ./gradlew publishToMavenLocal $GRADLE_ARGS)
   mvn -pl fuzz-targets install
 
 else
   # Move seed corpus and dictionary.
   mv $SRC/{*.zip,*.dict} $OUT
 
+  set_project_version_in_fuzz_targets_dependency
+
+  #install
+  (cd $PROJECT && ./gradlew publishToMavenLocal $GRADLE_ARGS -Dmaven.repo.local=$OUT/m2)
+
+  # Gradle needs Java 17, so only switch to JDK 11 after building the project.
   export JAVA_HOME="$OUT/open-jdk-11"
   mkdir -p $JAVA_HOME
   rsync -aL --exclude=*.zip --exclude 'lib/security/blacklisted.certs' "/usr/lib/jvm/java-11-openjdk-amd64/" "$JAVA_HOME"
 
-  set_project_version_in_fuzz_targets_dependency
-
-  #install
-  (cd $PROJECT && $MVN install $MAVEN_ARGS -Dmaven.repo.local=$OUT/m2)
   $MVN -pl fuzz-targets install -Dmaven.repo.local=$OUT/m2
 
   # build classpath
