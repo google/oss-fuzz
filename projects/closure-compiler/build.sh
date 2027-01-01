@@ -45,8 +45,12 @@ else
   # Move seed corpus and dictionary.
   # mv $SRC/{*.zip,*.dict} $OUT
 
+  # The compiler is built for Java 21, which the runner does not have.
+  mkdir -p $OUT/open-jdk-21
+  rsync -aL --exclude=*.zip --exclude 'lib/security/blacklisted.certs' "$JAVA_HOME/" "$OUT/open-jdk-21"
+
   #install
-  (cd $PROJECT && bazelisk build //:all) 
+  (cd $PROJECT && bazelisk build //:compiler_uberjar_deploy.jar)
   $MVN -pl fuzz-targets install -Dmaven.repo.local=$OUT/m2
 
   cp $SRC/project-parent/closure-compiler/bazel-bin/compiler_uberjar_deploy.jar $OUT/
@@ -71,7 +75,8 @@ else
   else
     mem_settings='-Xmx2048m:-Xss1024k'
   fi
-  LD_LIBRARY_PATH=\"$JVM_LD_LIBRARY_PATH\":\$this_dir \
+  JAVA_HOME=\"\$this_dir/open-jdk-21\" \
+LD_LIBRARY_PATH=\"\$this_dir/open-jdk-21/lib/server\":\$this_dir \
 \$this_dir/jazzer_driver --agent_path=\$this_dir/jazzer_agent_deploy.jar \
 --cp=$RUNTIME_CLASSPATH \
 --target_class=com.example.$fuzzer_basename \
