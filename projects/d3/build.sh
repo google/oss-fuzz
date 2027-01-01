@@ -50,12 +50,15 @@ remove_dev_dependencies
 npm install --global yarn
 yarn install
 
-npm install -g @babel/cli
-yarn add --dev @babel/core @babel/plugin-transform-modules-commonjs
+npm install -g @babel/cli@7
+yarn add --dev @babel/core@7 @babel/plugin-transform-modules-commonjs@7
 yarn add --dev @jazzer.js/core
 
 transform_dir_into_commonjs $SRC/d3/src
-transform_dir_into_commonjs $SRC/d3/node_modules
+# Only d3 and its ES module dependencies need converting.
+for dir in $SRC/d3/node_modules/{d3-*,internmap,delaunator,robust-predicates}; do
+    transform_dir_into_commonjs $dir
+done
 
 change_type_to_commonjs $SRC/d3
 
