@@ -22,6 +22,12 @@ rm -rf maven.zip
 
 ENV MVN $SRC/maven-3.6.3/apache-maven-3.6.3/bin/mvn
 
+# upstream's gradle/gradle-daemon-jvm.properties only accepts a Java 21 JDK from Adoptium
+RUN mkdir -p /usr/lib/jvm/temurin-21 && \
+curl -L https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.9%2B10/OpenJDK21U-jdk_x64_linux_hotspot_21.0.9_10.tar.gz -o jdk.tar.gz && \
+tar -xzf jdk.tar.gz -C /usr/lib/jvm/temurin-21 --strip-components=1 && \
+rm -rf jdk.tar.gz
+
 WORKDIR ${SRC}
 #
 # clone repository
