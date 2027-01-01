@@ -7,7 +7,4 @@ main_repo: "https://github.com/fangyidong/json-simple"
 sanitizers:
   - address
 vendor_ccs:
-  - "michael.nothhard@code-intelligence.com"
-  - "patrice.salathe@code-intelligence.com"
-  - "yakdan@code-intelligence.com"
-  - "jacek.trossen@code-intelligence.com"
+  - "david@adalogics.com"
