@@ -126,6 +126,28 @@ class GetErrorSourceInfoTest(unittest.TestCase):
     expected_source_info = ('sub/vuln.cc', CRASH_INFO_FILELINE)
     self.assertEqual(source_info, expected_source_info)
 
+  def test_line_is_at_least_one(self):
+    """Tests that line 0, a missing line or a non-numeric line becomes 1."""
+    for fileline in (0, '0', None, '', 'abc'):
+      with self.subTest(fileline=fileline):
+        crash_info = _get_mock_crash_info()
+        crash_info.frames[0][0].fileline = fileline
+        self.assertEqual(sarif_utils.get_error_source_info(crash_info),
+                         ('sub/vuln.cc', 1))
+
+  def test_line_zero_in_stacktrace(self):
+    """Tests that a symbolized frame at line 0 gives a valid SARIF startLine."""
+    stacktrace = (
+        '==1==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x1 '
+        'at pc 0x1 bp 0x2 sp 0x3\n'
+        'READ of size 1 at 0x1 thread T0\n'
+        '    #0 0x55 in parse_header /src/proj/lib/parse.c:0:7\n'
+        '    #1 0x56 in LLVMFuzzerTestOneInput /src/proj/fuzz.c:10:3\n')
+    result = sarif_utils.get_sarif_data(stacktrace, '/out/fuzzer')
+    region = (result['runs'][0]['results'][0]['locations'][0]
+              ['physicalLocation']['region'])
+    self.assertEqual(region['startLine'], 1)
+
 
 class GetRuleIndexTest(unittest.TestCase):
   """Tests for get_rule_index."""
