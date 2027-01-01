@@ -7,5 +7,4 @@ sanitizers:
   - address
 disabled: true
 vendor_ccs:
-  - "yakdan@code-intelligence.com"
-  - "patrice.salathe@code-intelligence.com"
+  - "adam@adalogics.com"
