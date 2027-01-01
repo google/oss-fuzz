@@ -20,9 +20,7 @@
 
 ln -s $MVN /bin/mvn
 
-export JAVA_HOME="$OUT/open-jdk-17"
-mkdir -p $JAVA_HOME
-rsync -aL --exclude=*.zip "/usr/lib/jvm/java-17-openjdk-amd64/" "$JAVA_HOME"
+export JAVA_HOME="/usr/lib/jvm/java-21-openjdk-amd64"
 
 CURRENT_VERSION=$(./gradlew properties --console=plain | sed -nr "s/^version:\ (.*)/\1/p")
 
@@ -59,7 +57,7 @@ LD_LIBRARY_PATH=\"$JVM_LD_LIBRARY_PATH\":\$this_dir \
 --instrumentation_excludes=com.fasterxml.jackson.core.** \
 --cp=$RUNTIME_CLASSPATH \
 --target_class=$fuzzer_basename \
---disabled_hooks=\"com.code_intelligence.jazzer.sanitizers.RegexInjection\"
+--disabled_hooks=\"com.code_intelligence.jazzer.sanitizers.RegexInjection\" \
 --jvm_args=\"\$mem_settings\" \
 \$@" > $OUT/$fuzzer_basename
   chmod u+x $OUT/$fuzzer_basename
