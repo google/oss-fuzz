@@ -17,6 +17,11 @@
 
 ALL_JARS=""
 
+# osgi resolves this snapshot from the local Maven repository
+pushd "${SRC}/jakarta-webservices"
+	$MVN install -pl runtime/registrar -am -DskipTests
+popd
+
 pushd "${SRC}/osgi"
 	# use bundled gradlew deployer
 	./gradlew -Dorg.gradle.java.home="$(dirname $(dirname $(which javac)))"
