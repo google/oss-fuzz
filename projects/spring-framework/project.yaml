@@ -8,8 +8,5 @@ sanitizers:
   - address
 auto_ccs:
   - "wilkinsona@vmware.com"
-vendor_ccs:
-  - "yakdan@code-intelligence.com"
-  - "patrice.salathe@code-intelligence.com"
 run_tests: False
 base_os_version: ubuntu-24-04

@@ -17,10 +17,6 @@
 
 find $SRC/spring* -name *.dict -o -name *zip -exec cp {} $OUT/ \;
 
-export JAVA_HOME="$OUT/open-jdk-25"
-mkdir -p $JAVA_HOME
-rsync -aL --exclude=*.zip "/usr/lib/jvm/java-25-openjdk-amd64/" "$JAVA_HOME"
-
 # Disable build scan publishing for all gradle commands
 export GRADLE_OPTS="-Dscan.disabled=true -Dorg.gradle.daemon=false"
 
@@ -31,29 +27,31 @@ if [ -z "$CURRENT_VERSION" ]; then
 fi
 export CURRENT_VERSION
 
-function install_shadowJar {
-    if grep -q shadow $1/$1.gradle; then
-	    ./gradlew :$1:shadowJar -x javadoc -x test --no-scan --no-daemon
-    	install -v "$1/build/libs/$1-$CURRENT_VERSION-all.jar" "$OUT/$1.jar";
-    else
-        ./gradlew :$1:build -x javadoc -x test --no-scan --no-daemon
-        install -v "$1/build/libs/$1-$CURRENT_VERSION.jar" "$OUT/$1.jar";
-    fi
+# Add a shadow jar task to upstream's modules without touching their build files.
+cat > $SRC/shadow.gradle <<- EOM
+allprojects {
+    if (name.startsWith("spring-")) {
+        plugins.withId("java-library") {
+            apply plugin: "com.gradleup.shadow"
+            // Libraries that the harnesses use, but that are not runtime dependencies upstream.
+            if (name == "spring-jms") {
+                dependencies.add("runtimeOnly", "jakarta.jms:jakarta.jms-api")
+            }
+            if (name == "spring-websocket") {
+                dependencies.add("runtimeOnly", "org.mockito:mockito-core")
+            }
+        }
+    }
 }
+EOM
 
-install_shadowJar spring-context
-install_shadowJar spring-core
-install_shadowJar spring-jdbc
-install_shadowJar spring-orm
-install_shadowJar spring-web
-install_shadowJar spring-webmvc
-install_shadowJar spring-test
-install_shadowJar spring-tx
-install_shadowJar spring-messaging
-install_shadowJar spring-jms
-install_shadowJar spring-webflux
-install_shadowJar spring-websocket
-install_shadowJar spring-oxm
+MODULES="spring-context spring-core spring-jdbc spring-orm spring-web spring-webmvc spring-test
+    spring-tx spring-messaging spring-jms spring-webflux spring-websocket spring-oxm"
+
+./gradlew -I $SRC/shadow.gradle $(printf ":%s:shadowJar " $MODULES) --no-scan --no-daemon
+for module in $MODULES; do
+    install -v "$module/build/libs/$module-$CURRENT_VERSION-all.jar" "$OUT/$module.jar"
+done
 
 ALL_JARS=$(find $OUT -name "spring*.jar" -printf "%f ")
 
@@ -68,7 +66,7 @@ function create_fuzz_targets() {
     mkdir -p $SRC/$1
     mkdir -p $OUT/$1
     # Use -d $OUT to place class files (including packaged classes) in the output directory
-    javac -cp $BUILD_CLASSPATH -d $OUT --release 25 $(find $SRC/$1/ -name "*.java" -print)
+    javac -cp $BUILD_CLASSPATH -d $OUT --release 17 $(find $SRC/$1/ -name "*.java" -print)
 
     # Save the original classpath
     local ORIGINAL_CLASSPATH=$RUNTIME_CLASSPATH
@@ -96,8 +94,7 @@ function create_fuzz_targets() {
 # LLVMFuzzerTestOneInput for fuzzer detection.
 this_dir=\$(dirname \"\$0\")
 export JAVA_OPTS=\"-Dorg.apache.commons.logging.Log=org.apache.commons.logging.impl.NoOpLog\"
-export JAVA_HOME=\"\$this_dir/open-jdk-25/\"
-export LD_LIBRARY_PATH=\"\$this_dir/open-jdk-25/lib/server\":\$this_dir
+export LD_LIBRARY_PATH=\"$JVM_LD_LIBRARY_PATH\":\$this_dir
 if [[ \"\$@\" =~ (^| )-runs=[0-9]+($| ) ]]; then
     mem_settings='-Xmx1900m:-Xss900k'
 else

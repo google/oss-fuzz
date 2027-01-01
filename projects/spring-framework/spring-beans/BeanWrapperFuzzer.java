@@ -18,6 +18,7 @@ import org.springframework.beans.BeanWrapper;
 import org.springframework.beans.BeanWrapperImpl;
 import org.springframework.beans.ConversionNotSupportedException;
 import org.springframework.beans.InvalidPropertyException;
+import org.springframework.beans.InvalidPropertyPathException;
 import java.util.List;
 import java.util.Map;
 
@@ -29,7 +30,7 @@ public class BeanWrapperFuzzer {
 		try {
 			bw.setPropertyValue(property, data.consumeRemainingAsString());
 			bw.getPropertyType(property);
-		} catch (ConversionNotSupportedException | InvalidPropertyException ignored) {}
+		} catch (ConversionNotSupportedException | InvalidPropertyException | InvalidPropertyPathException ignored) {}
 	}
 
 	public static class Bean {
