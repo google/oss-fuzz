@@ -15,10 +15,20 @@
 #
 ################################################################################
 
-npm install --global yarn
-yarn install
-yarn build
-yarn add -W -D @jazzer.js/core
+# Upstream requires Node 22 and the pnpm version pinned in package.json.
+npm install --global n
+n 22
+hash -r
+npm install --global "$(jq -r .packageManager package.json)"
+
+pnpm install
+pnpm build
+pnpm add -w -D --allow-build=@jazzer.js/fuzzer @jazzer.js/core 'jimp@workspace:*'
 
 # Build Fuzzers.
 compile_javascript_fuzzer jimp fuzz.js -i jimp
+
+# Coverage builds copy $SRC while following symlinks. The links pnpm creates
+# between workspace packages are recursive and would fill up the disk. The copy
+# in $OUT keeps its links.
+find $SRC/jimp -type l -delete
