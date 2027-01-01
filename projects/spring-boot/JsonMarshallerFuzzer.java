@@ -34,7 +34,7 @@ public class JsonMarshallerFuzzer {
 							data.consumeString(50),
 							data.consumeString(50),
 							data.consumeString(10),
-							data.consumeString(10),
+							null, // only groups have a source method, read() rejects it here
 							data.consumeString(10),
 							new String[] { data.consumeString(50), data.consumeString(50) },
 							null
@@ -44,8 +44,8 @@ public class JsonMarshallerFuzzer {
 					metadata.add(ItemMetadata.newGroup(
 							data.consumeString(50),
 							data.consumeString(50),
-							null,
-							null
+							data.consumeString(10),
+							data.consumeString(10)
 					));
 					break;
 				case 2:
