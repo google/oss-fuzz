@@ -22,7 +22,8 @@ RUN curl -L https://archive.apache.org/dist/maven/maven-3/3.6.3/binaries/apache-
 
 ENV MVN $SRC/maven/apache-maven-3.6.3/bin/mvn
 
-RUN git clone --depth 1 https://github.com/Netflix/archaius
+# archaius-core only exists on the 1.x branch.
+RUN git clone --depth 1 -b 1.x https://github.com/Netflix/archaius
 
 COPY build.sh $SRC/
 COPY *Fuzzer.java $SRC/
