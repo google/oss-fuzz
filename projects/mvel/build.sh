@@ -17,7 +17,7 @@
 
 PROJECT=mvel
 PROJECT_GROUP_ID=org.mvel
-PROJECT_ARTIFACT_ID=mvel2
+PROJECT_ARTIFACT_ID=mvel3
 MAIN_REPOSITORY=https://github.com/mvel/mvel/
 
 MAVEN_ARGS="-Djavac.src.version=11 -Djavac.target.version=11 -Denforcer.skip=true -DskipTests"
@@ -50,7 +50,10 @@ else
   set_project_version_in_fuzz_targets_dependency
 
   #install
-  (cd $PROJECT && $MVN install $MAVEN_ARGS -Dmaven.repo.local=$OUT/m2)
+  (cd $SRC/javaparser-mvel && $MVN install -DskipTests -pl javaparser-symbol-solver-core -am -Dmaven.repo.local=$OUT/m2)
+  (cd $SRC/permuplate && $MVN install -DskipTests -pl permuplate-maven-plugin -am -Dmaven.repo.local=$OUT/m2)
+  PERMUPLATE_VERSION=$(cd $SRC/permuplate && $MVN org.apache.maven.plugins:maven-help-plugin:3.2.0:evaluate -Dexpression=project.version -q -DforceStdout)
+  (cd $PROJECT && $MVN install $MAVEN_ARGS -pl mvel3-core -am -Dpermuplate.version=$PERMUPLATE_VERSION -Dmaven.repo.local=$OUT/m2)
   $MVN -pl fuzz-targets install -Dmaven.repo.local=$OUT/m2
 
   # build classpath
@@ -64,6 +67,8 @@ else
     fuzzer_basename=$(basename -s .java $fuzzer)
 
     # Create an execution wrapper for every fuzztarget
+    # MVEL compiles expressions with javac, which fails if Jazzer instruments it (com.sun.**).
+    # Without persistence=false it also writes every compiled class to the working directory.
     echo "#!/bin/bash
   # LLVMFuzzerTestOneInput comment for fuzzer detection by infrastructure.
   this_dir=\$(dirname \"\$0\")
@@ -76,8 +81,9 @@ else
 \$this_dir/jazzer_driver --agent_path=\$this_dir/jazzer_agent_deploy.jar \
 --cp=$RUNTIME_CLASSPATH \
 --target_class=com.example.$fuzzer_basename \
---jvm_args=\"\$mem_settings\" \
+--jvm_args=\"\$mem_settings:-Dmvel3.compiler.lambda.persistence=false\" \
 --instrumentation_includes=\"com.**:org.**\" \
+--instrumentation_excludes=\"com.sun.**\" \
 --disabled_hooks=com.code_intelligence.jazzer.sanitizers.ExpressionLanguageInjection:com.code_intelligence.jazzer.sanitizers.RegexInjection \
   \$@" > $OUT/$fuzzer_basename
     chmod u+x $OUT/$fuzzer_basename
