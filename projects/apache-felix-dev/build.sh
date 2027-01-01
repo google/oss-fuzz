@@ -16,7 +16,9 @@
 ################################################################################
 
 $MVN -f utils/ clean install -Dmaven.test.skip=true
-cp ./utils/target/org.apache.felix.utils-1.11.9-SNAPSHOT.jar $OUT/felix.utils.jar
+CURRENT_VERSION=$($MVN -f utils/ org.apache.maven.plugins:maven-help-plugin:3.2.0:evaluate \
+  -Dexpression=project.version -q -DforceStdout)
+cp ./utils/target/org.apache.felix.utils-$CURRENT_VERSION.jar $OUT/felix.utils.jar
 
 ALL_JARS="felix.utils.jar"
 
