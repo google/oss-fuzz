@@ -80,6 +80,7 @@ LD_LIBRARY_PATH=\"\$this_dir/open-jdk-21/lib/server\":\$this_dir \
 \$this_dir/jazzer_driver --agent_path=\$this_dir/jazzer_agent_deploy.jar \
 --cp=$RUNTIME_CLASSPATH \
 --target_class=com.example.$fuzzer_basename \
+--instrumentation_includes=\"com.google.javascript.**:com.example.**\" \
 --jvm_args=\"\$mem_settings\" \
 \$@" > $OUT/$fuzzer_basename
     chmod u+x $OUT/$fuzzer_basename
