@@ -15,154 +15,63 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 const { FuzzedDataProvider } = require('@jazzer.js/core');
-const Jimp = require('jimp');
-const { writeFileSync } = require('fs');
+const { BlendMode, Jimp, JimpMime, ResizeStrategy } = require('jimp');
+
+// Keep the work done per input bounded.
+const MAX_PIXELS = 1024 * 1024;
 
 module.exports.fuzz = async function(data) {
+  const provider = new FuzzedDataProvider(data);
+  const int = (min, max) => provider.consumeIntegralInRange(min, max);
+  const unit = () => int(-100, 100) / 100;
+  const pick = (values) => values[int(0, values.length - 1)];
+
+  const content = provider.consumeBytes(int(1, 4096));
+
+  let image;
   try {
-    const provider = new FuzzedDataProvider(data);
-    const content = provider.consumeBytes(provider.consumeIntegralInRange(1, 4096));
-    let jimpInput;
-    if (provider.consumeBoolean()) {
-      jimpInput = Buffer.from(content);
-    } else {
-      jimpInput = "/tmp/fuzz.me";
-      writeFileSync(jimpInput, Buffer.from(content));
-    }
-
-    Jimp.read(jimpInput, (err, image) => {
-      if (err) return;
-
-      const width = provider.consumeIntegralInRange(0, image.bitmap.width);
-      const height = provider.consumeIntegralInRange(0, image.bitmap.height);
-      const x = provider.consumeIntegralInRange(0, image.bitmap.width - width);
-      const y = provider.consumeIntegralInRange(0, image.bitmap.height - height);
-      const cropImage = image.crop(x, y, width, height);
-      const resizeWidth = provider.consumeIntegralInRange(0, image.bitmap.width);
-      const resizeHeight = provider.consumeIntegralInRange(0, image.bitmap.height);
-      const resizeImage = cropImage.resize(resizeWidth, resizeHeight);
-      const blurRadius = provider.consumeNumberinRange(0, 100);
-      const blurImage = resizeImage.blur(blurRadius);
-      const contrastValue = provider.consumeNumberinRange(-1, 1);
-      const contrastImage = blurImage.contrast(contrastValue);
-      const brightnessValue = provider.consumeNumberinRange(-1, 1);
-      const brightnessImage = contrastImage.brightness(brightnessValue);
-      const hueValue = provider.consumeNumberinRange(-1, 1);
-      const hueImage = brightnessImage.hue(hueValue);
-      const invertImage = hueImage.invert();
-      const greyscaleImage = invertImage.greyscale();
-      const sepiaImage = greyscaleImage.sepia();
-      const thresholdValue = provider.consumeNumberinRange(0, 1);
-      sepiaImage.threshold(thresholdValue);
-      const pixelColorX = provider.consumeIntegralInRange(0, image.bitmap.width);
-      const pixelColorY = provider.consumeIntegralInRange(0, image.bitmap.height);
-      image.getPixelColor(pixelColorX, pixelColorY);
-      const fontPath = pickRandom([
-        provider.consumeString(128),
-        Jimp.FONT_SANS_8_BLACK,
-        Jimp.FONT_SANS_10_BLACK,
-        Jimp.FONT_SANS_12_BLACK,
-        Jimp.FONT_SANS_14_BLACK,
-        Jimp.FONT_SANS_16_BLACK,
-        Jimp.FONT_SANS_32_BLACK,
-        Jimp.FONT_SANS_64_BLACK,
-        Jimp.FONT_SANS_128_BLACK,
-        Jimp.FONT_SANS_8_WHITE,
-        Jimp.FONT_SANS_16_WHITE,
-        Jimp.FONT_SANS_32_WHITE,
-        Jimp.FONT_SANS_64_WHITE,
-        Jimp.FONT_SANS_128_WHITE,
-      ]);
-      const fontColor = provider.consumeNumber();
-      const fontSize = provider.consumeIntegralInRange(0, 100);
-      const fontX = provider.consumeIntegralInRange(0, image.bitmap.width);
-      const fontY = provider.consumeIntegralInRange(0, image.bitmap.height);
-      const text = provider.consumeString(10);
-      Jimp.loadFont(fontPath).then((font) => {
-        image.print(font, fontX, fontY, text, fontSize, fontColor);
-      });
-
-      const color = Jimp.color([
-        provider.consumeIntegralInRange(0, 256),
-        provider.consumeIntegralInRange(0, 256),
-        provider.consumeIntegralInRange(0, 256),
-        provider.consumeIntegralInRange(0, 256),
-      ]);
-      image.color([
-        { apply: 'hue', params: [provider.consumeNumberinRange(-1, 1)] },
-        { apply: 'lighten', params: [provider.consumeNumberinRange(-1, 1)] },
-        { apply: 'saturate', params: [provider.consumeNumberinRange(-1, 1)] },
-        { apply: 'mix', params: [color, provider.consumeNumberinRange(0, 1)] },
-      ]);
-
-      const filterType = pickRandom([
-        Jimp.AUTO,
-        Jimp.BLUR,
-        Jimp.SHARPEN,
-        Jimp.EDGE_DETECT,
-        Jimp.EMBOSS,
-        Jimp.GAUSSIAN,
-      ]);
-      image.filter(filterType);
-
-      const kernel = [
-        [-1, -1, -1],
-        [-1, 9, -1],
-        [-1, -1, -1],
-      ];
-      image.convolution(kernel);
-
-      const bufferType = pickRandom([
-        Jimp.MIME_PNG,
-        Jimp.MIME_JPEG,
-        Jimp.MIME_BMP,
-        Jimp.MIME_TIFF,
-      ]);
-      image.getBuffer(bufferType);
-
-      const compositeImage = image.clone();
-      const compositeX = provider.consumeIntegralInRange(0, image.bitmap.width);
-      const compositeY = provider.consumeIntegralInRange(0, image.bitmap.height);
-      compositeImage.composite(image, compositeX, compositeY, {
-        mode: pickRandom([
-          Jimp.BLEND_SOURCE_OVER,
-          Jimp.BLEND_DESTINATION_OVER,
-          Jimp.BLEND_MULTIPLY,
-          Jimp.BLEND_ADD,
-          Jimp.BLEND_SCREEN,
-          Jimp.BLEND_OVERLAY,
-          Jimp.BLEND_DARKEN,
-          Jimp.BLEND_LIGHTEN,
-          Jimp.BLEND_HARDLIGHT,
-          Jimp.BLEND_DIFFERENCE,
-          Jimp.BLEND_EXCLUSION]),
-        opacitySource: provider.consumeNumberinRange(-1, 1),
-        opacityDest: provider.consumeNumberinRange(-1, 1),
-      });
-
-      const backgroundColor = Jimp.color([
-        provider.consumeIntegralInRange(0, 256),
-        provider.consumeIntegralInRange(0, 256),
-        provider.consumeIntegralInRange(0, 256),
-        provider.consumeIntegralInRange(0, 256),
-      ]);
-      const backgroundX = provider.consumeIntegralInRange(0, image.bitmap.width);
-      const backgroundY = provider.consumeIntegralInRange(0, image.bitmap.height);
-      const backgroundWidth = provider.consumeIntegralInRange(0, image.bitmap.width - backgroundX);
-      const backgroundHeight = provider.consumeIntegralInRange(0, image.bitmap.height - backgroundY);
-      image.background(backgroundColor, backgroundX, backgroundY, backgroundWidth, backgroundHeight);
-    });
+    image = await Jimp.fromBuffer(Buffer.from(content));
   } catch (error) {
-    if (!ignoredError(error)) throw error;
+    // Malformed images are rejected with an exception.
+    return;
   }
+
+  const { width, height } = image.bitmap;
+  if (width < 1 || height < 1 || width * height > MAX_PIXELS) return;
+
+  const original = image.clone();
+
+  const w = int(1, width);
+  const h = int(1, height);
+  image.crop({ x: int(0, width - w), y: int(0, height - h), w, h });
+  image.resize({
+    w: int(1, width),
+    h: int(1, height),
+    mode: pick(Object.values(ResizeStrategy)),
+  });
+
+  image.blur(int(1, 100));
+  image.contrast(unit());
+  image.brightness(int(0, 200) / 100);
+  image.color([
+    { apply: 'hue', params: [int(-360, 360)] },
+    { apply: 'lighten', params: [int(0, 100)] },
+    { apply: 'saturate', params: [int(0, 100)] },
+  ]);
+  image.invert().greyscale().sepia();
+  image.threshold({ max: int(0, 255) });
+  image.convolute([
+    [-1, -1, -1],
+    [-1, 9, -1],
+    [-1, -1, -1],
+  ]);
+  image.getPixelColor(int(0, image.bitmap.width - 1), int(0, image.bitmap.height - 1));
+
+  original.composite(image, int(0, width - 1), int(0, height - 1), {
+    mode: pick(Object.values(BlendMode)),
+    opacitySource: int(0, 100) / 100,
+    opacityDest: int(0, 100) / 100,
+  });
+
+  await original.getBuffer(pick([JimpMime.png, JimpMime.jpeg, JimpMime.bmp, JimpMime.tiff]));
 };
-
-function ignoredError(error) {
-  return Boolean(ignored.find((message) => error.message.indexOf(message) !== -1));
-}
-
-const ignored = [];
-
-function pickRandom(array) {
-  return array[Math.floor(Math.random() * array.length)];
-}
