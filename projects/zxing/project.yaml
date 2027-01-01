@@ -7,5 +7,3 @@ fuzzing_engines:
 main_repo: "https://github.com/zxing/zxing.git"
 sanitizers:
   - address
-vendor_ccs:
-  - "norbert.schneider@code-intelligence.com"
