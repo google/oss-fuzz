@@ -57,13 +57,11 @@ MAVEN_ARGS="-Djavac.src.version=17 -Djavac.target.version=17 -DskipTests -Dcheck
 CURRENT_VERSION=$($MVN org.apache.maven.plugins:maven-help-plugin:3.2.0:evaluate \
  -Dexpression=project.version -q -DforceStdout)
 
-$MVN clean package $MAVEN_ARGS
-$MVN package org.apache.maven.plugins:maven-shade-plugin:3.2.4:shade $MAVEN_ARGS
-cp "spring-cloud-commons/target/spring-cloud-commons-$CURRENT_VERSION.jar" "$OUT/spring-cloud-commons.jar"
+$MVN clean package $MAVEN_ARGS -pl spring-cloud-context -am
+$MVN package org.apache.maven.plugins:maven-shade-plugin:3.2.4:shade $MAVEN_ARGS -pl spring-cloud-context -am
 cp "spring-cloud-context/target/spring-cloud-context-$CURRENT_VERSION.jar" "$OUT/spring-cloud-context.jar"
-cp "spring-cloud-starter-bootstrap/target/spring-cloud-starter-bootstrap-$CURRENT_VERSION.jar" "$OUT/spring-cloud-starter-bootstrap.jar"
 
-ALL_JARS="spring-cloud-commons.jar spring-cloud-context.jar spring-cloud-starter-bootstrap.jar"
+ALL_JARS="spring-cloud-context.jar"
 
 # The classpath at build-time includes the project jars in $OUT as well as the
 # Jazzer API.
