@@ -1,16 +1,16 @@
-@@ -22,6 +22,7 @@
-   alias(libs.plugins.protobuf) apply false
-   alias(libs.plugins.animalsniffer) apply false
-   alias(libs.plugins.googleJavaFormat) apply false
-+  id 'com.github.johnrengelman.shadow' version '7.1.2'
- }
- 
- subprojects {
-@@ -47,6 +48,7 @@
+@@ -12,6 +12,7 @@
+     classpath libs.errorpronePlugin
+     classpath libs.animalSnifferPlugin
+     classpath libs.protobufPlugin
++    classpath 'com.gradleup.shadow:shadow-gradle-plugin:9.6.1'
+   }
+   repositories {
+     mavenCentral()
+@@ -43,6 +44,7 @@
    }
  
    apply plugin: 'net.ltgt.errorprone'
-+  apply plugin: 'com.github.johnrengelman.shadow'
++  plugins.withId('java') { project.apply plugin: 'com.gradleup.shadow' }
  
    dependencies {
-     errorproneJavac libs.errorproneJavac
+     errorprone libs.errorproneCore
