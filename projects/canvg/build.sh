@@ -19,13 +19,16 @@
 patch package.json <package.patch
 
 # Install dependencies.
-npm install -g @babel/cli
-npm install --save-dev @babel/core \
-	@babel/node \
-	@babel/plugin-transform-modules-commonjs \
-	@babel/plugin-transform-typescript \
-	@babel/preset-env \
-	@babel/preset-typescript \
+npm install -g @babel/cli@7 @babel/core@7
+
+# Upstream dev dependencies have conflicting peer requirements.
+export npm_config_legacy_peer_deps=true
+npm install --save-dev @babel/core@7 \
+	@babel/node@7 \
+	@babel/plugin-transform-modules-commonjs@7 \
+	@babel/plugin-transform-typescript@7 \
+	@babel/preset-env@7 \
+	@babel/preset-typescript@7 \
 	@jazzer.js/core \
 	canvas \
 	xmldom \
