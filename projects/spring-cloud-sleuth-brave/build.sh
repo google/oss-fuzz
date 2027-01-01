@@ -30,7 +30,7 @@ MAVEN_ARGS="-Dmaven.test.skip=true -Dmaven.repo.local=$WORK/m2"
 sed -i "s|logger\.info|\/\/logger\.info|g" spring-cloud-sleuth-brave/src/main/java/org/springframework/cloud/sleuth/brave/bridge/W3CPropagation.java
 
 # Build the target jar.
-${MVNW} clean package org.apache.maven.plugins:maven-shade-plugin:3.2.4:shade $MAVEN_ARGS
+${MVNW} clean package org.apache.maven.plugins:maven-shade-plugin:3.2.4:shade $MAVEN_ARGS -pl spring-cloud-sleuth-brave -am
 
 # Is this some old maven version that used to be more verbose? It prints too much, but we only need the last line of the output containing the version
 CURRENT_VERSION=$(${MVNW} -Dexec.executable="echo" -Dexec.args='${project.version}' --non-recursive exec:exec  -q -DforceStdout | tail -1)
