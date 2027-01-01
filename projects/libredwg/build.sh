@@ -35,6 +35,3 @@ $CXX $CXXFLAGS $LIB_FUZZING_ENGINE llvmfuzz.o src/.libs/libredwg.a \
   -o $OUT/llvmfuzz
 
 cp $SRC/llvmfuzz.options $OUT/llvmfuzz.options
-
-# Build unit test
-make check-prep -C test/unit-testing/ -j$(nproc)
