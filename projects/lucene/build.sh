@@ -15,20 +15,23 @@
 #
 ################################################################################
 
-export JAVA_HOME="$OUT/open-jdk-17"
+# Lucene is compiled for Java 25, which the runner does not have.
+export JAVA_HOME="$OUT/open-jdk-25"
 mkdir -p $JAVA_HOME
-rsync -aL --exclude=*.zip "/usr/lib/jvm/java-17-openjdk-amd64/" "$JAVA_HOME"
+rsync -aL --exclude=*.zip "/usr/lib/jvm/java-25-openjdk-amd64/" "$JAVA_HOME"
 
-GRADLE_ARGS="-x test -x javadoc"
-patch build.gradle build.patch
-./gradlew shadowJar $GRADLE_ARGS
+# This also builds the jars of the modules that these two depend on.
+./gradlew :lucene:analysis:common:jar :lucene:queryparser:jar
 LUCENE_VERSION=$(./gradlew properties --no-daemon --console=plain | sed -nr "s/^version:\ (.*)/\1/p")
 
-cp $SRC/lucene/lucene/analysis/common/build/libs/lucene-analysis-common-$LUCENE_VERSION-all.jar $OUT/lucene-analysis-common.jar
-cp $SRC/lucene/lucene/core/build/libs/lucene-core-$LUCENE_VERSION-all.jar $OUT/lucene-core.jar
-cp $SRC/lucene/lucene/queryparser/build/libs/lucene-queryparser-$LUCENE_VERSION-all.jar $OUT/lucene-queryparser.jar
+cp $SRC/lucene/lucene/analysis/common/build/libs/lucene-analysis-common-$LUCENE_VERSION.jar $OUT/lucene-analysis-common.jar
+cp $SRC/lucene/lucene/core/build/libs/lucene-core-$LUCENE_VERSION.jar $OUT/lucene-core.jar
+cp $SRC/lucene/lucene/facet/build/libs/lucene-facet-$LUCENE_VERSION.jar $OUT/lucene-facet.jar
+cp $SRC/lucene/lucene/queries/build/libs/lucene-queries-$LUCENE_VERSION.jar $OUT/lucene-queries.jar
+cp $SRC/lucene/lucene/queryparser/build/libs/lucene-queryparser-$LUCENE_VERSION.jar $OUT/lucene-queryparser.jar
+cp $SRC/lucene/lucene/sandbox/build/libs/lucene-sandbox-$LUCENE_VERSION.jar $OUT/lucene-sandbox.jar
 
-ALL_JARS="lucene-analysis-common.jar lucene-core.jar lucene-queryparser.jar"
+ALL_JARS="lucene-analysis-common.jar lucene-core.jar lucene-facet.jar lucene-queries.jar lucene-queryparser.jar lucene-sandbox.jar"
 
 # The classpath at build-time includes the project jars in $OUT as well as the
 # Jazzer API.
@@ -39,7 +42,7 @@ RUNTIME_CLASSPATH=$(echo $ALL_JARS | xargs printf -- "\$this_dir/%s:"):\$this_di
 
 for fuzzer in $(find $SRC -maxdepth 1 -name '*Fuzzer.java'); do
   fuzzer_basename=$(basename -s .java $fuzzer)
-  javac -cp $BUILD_CLASSPATH $fuzzer --release 17
+  $JAVA_HOME/bin/javac -cp $BUILD_CLASSPATH $fuzzer --release 25
   cp $SRC/[$fuzzer_basename]*.class $OUT/
 
   # Create an execution wrapper that executes Jazzer with the correct arguments.
@@ -51,8 +54,8 @@ if [[ \"\$@\" =~ (^| )-runs=[0-9]+($| ) ]]; then
 else
   mem_settings='-Xmx2048m:-Xss1024k'
 fi
-JAVA_HOME=\"\$this_dir/open-jdk-17/\" \
-LD_LIBRARY_PATH=\"\$this_dir/open-jdk-17/lib/server\":\$this_dir \
+JAVA_HOME=\"\$this_dir/open-jdk-25/\" \
+LD_LIBRARY_PATH=\"\$this_dir/open-jdk-25/lib/server\":\$this_dir \
 \$this_dir/jazzer_driver --agent_path=\$this_dir/jazzer_agent_deploy.jar \
 --cp=$RUNTIME_CLASSPATH \
 --target_class=$fuzzer_basename \
