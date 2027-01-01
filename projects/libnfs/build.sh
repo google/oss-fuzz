@@ -64,7 +64,9 @@ $CXX $CXXFLAGS \
     $LIB_FUZZING_ENGINE -lpthread \
     -o $OUT/libnfs_url_fuzzer
 zip -j -q $OUT/libnfs_url_fuzzer_seed_corpus.zip $SRC/libnfs/fuzzing/seeds_url/*
-cp $SRC/libnfs/fuzzing/libnfs_url.dict $OUT/
+# The first entry has no quotes, which libFuzzer rejects.
+sed 's|^nfs://$|"&"|' $SRC/libnfs/fuzzing/libnfs_url.dict \
+    > $OUT/libnfs_url_fuzzer.dict
 
 # ZDR round-trip fuzzer: decode -> encode -> decode over the same decoder
 # table, driving the encode half of the ZDR engine and the raw marshallers.
@@ -91,3 +93,48 @@ $CXX $CXXFLAGS \
 # corpus seeds the round trip.
 cp $OUT/libnfs_reply_fuzzer_seed_corpus.zip \
    $OUT/libnfs_zdr_roundtrip_fuzzer_seed_corpus.zip
+
+# build_fuzzer <source name> <target name> [compiler flags] [linker flags]
+build_fuzzer() {
+    local source=$1 target=$2 cflags=${3:-} ldflags=${4:-}
+    $CC $CFLAGS -std=gnu11 $cflags \
+        -I $SRC/libnfs/include \
+        -I $SRC/libnfs/include/nfsc \
+        -I $SRC/libnfs/nfs \
+        -I $SRC/libnfs/mount \
+        -I $SRC/libnfs/nlm \
+        -I $SRC/libnfs/nsm \
+        -I $SRC/libnfs/rquota \
+        -I $SRC/libnfs/portmap \
+        -I $SRC/libnfs/nfs4 \
+        -I $SRC/libnfs/build \
+        -c $SRC/libnfs/fuzzing/$source.c \
+        -o $WORK/$target.o
+    $CXX $CXXFLAGS $ldflags \
+        $WORK/$target.o \
+        $SRC/libnfs/build/lib/libnfs.a \
+        $LIB_FUZZING_ENGINE -lpthread \
+        -o $OUT/$target
+    cp $SRC/libnfs/fuzzing/$source.dict $OUT/$target.dict
+}
+
+# Socket-level fuzzers: the input goes through rpc_service(), record marking
+# and XID matching, as it would from a real peer.
+for name in rpc_reply_stream rpc_server_call nfs3_read_zero_copy; do
+    build_fuzzer libnfs_${name}_fuzzer libnfs_${name}_fuzzer
+    zip -j -q $OUT/libnfs_${name}_fuzzer_seed_corpus.zip \
+        $SRC/libnfs/fuzzing/seeds_${name}/*
+done
+
+# High-level client fuzzer, built once per NFS version. It plays the server,
+# so the socket calls libnfs makes are wrapped at link time.
+python3 $SRC/libnfs/fuzzing/gen_client_ops_seeds.py $WORK
+wrap_flags="-Wl,--wrap=socket -Wl,--wrap=connect -Wl,--wrap=bind \
+    -Wl,--wrap=setsockopt -Wl,--wrap=dup2 -Wl,--wrap=getservbyport"
+for version in 3 40 41 42; do
+    target=libnfs_nfs${version}_client_ops_fuzzer
+    build_fuzzer libnfs_client_ops_fuzzer $target \
+        "-DFUZZ_NFS_VERSION=$version" "$wrap_flags"
+    zip -j -q $OUT/${target}_seed_corpus.zip \
+        $WORK/seeds_nfs${version}_client_ops/*
+done
