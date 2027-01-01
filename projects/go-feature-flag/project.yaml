@@ -1,0 +1,9 @@
+homepage: "https://gofeatureflag.org"
+language: go
+primary_contact: "thomas.poignant@gmail.com"
+main_repo: "https://github.com/thomaspoignant/go-feature-flag"
+base_os_version: ubuntu-24-04
+fuzzing_engines:
+  - libfuzzer
+sanitizers:
+  - address
