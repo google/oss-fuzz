@@ -34,14 +34,9 @@
 			<version>0.14.0</version>
 		</dependency>
 		<dependency>
-			<groupId>org.eclipse.osgi</groupId>
+			<groupId>org.eclipse.platform</groupId>
 			<artifactId>org.eclipse.osgi</artifactId>
 			<version>${fuzzedLibaryVersion}</version>
-		</dependency>
-		<dependency>
-			<groupId>org.eclipse.platform</groupId>
-			<artifactId>org.eclipse.core.runtime</artifactId>
-			<version>3.26.100</version>
 		</dependency>
 	</dependencies>
 
