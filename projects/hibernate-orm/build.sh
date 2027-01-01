@@ -15,23 +15,12 @@
 #
 ################################################################################
 
-ALL_JARS=""
+# Build hibernate-core from source and copy it, its dependencies and HSQLDB to
+# $OUT/lib. Gradle needs JDK 25, but the classes are compiled for Java 17.
+JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64 ./gradlew --no-daemon --console=plain \
+	--no-build-cache -I "$SRC/copy-jars.gradle" :hibernate-core:copyJars
 
-HIBERNATE_ORM_VERSION=$(./gradlew properties --no-daemon --console=plain | sed -nr "s/^version:\ (.*)/\1/p")
-
-pushd "${SRC}/hibernate-orm/hibernate-core"
-	# use bundled gradlew deployer
-	../gradlew -Dorg.gradle.java.home="$(dirname $(dirname $(which javac)))" shadowJar
-
-	install -v target/libs/hibernate-core-$HIBERNATE_ORM_VERSION-all.jar $OUT/hibernate-core.jar
-	ALL_JARS="${ALL_JARS} hibernate-core.jar"
-popd
-
-#
-# We use HSQLDB
-#
-ALL_JARS="${ALL_JARS} hsqldb-2.7.0.jar"
-install -v /src/hsqldb-2.7.0.jar ${OUT}/
+ALL_JARS=$(cd "$OUT" && echo lib/*.jar)
 
 # The classpath at build-time includes the project jars in $OUT as well as the
 # Jazzer API.
@@ -41,7 +30,7 @@ BUILD_CLASSPATH=$(echo $ALL_JARS | xargs printf -- "$OUT/%s:"):$JAZZER_API_PATH
 RUNTIME_CLASSPATH=$(echo $ALL_JARS | xargs printf -- "\$this_dir/%s:"):\$this_dir
 
 # compile all java files and copy them to $OUT
-javac -cp $SRC:$BUILD_CLASSPATH -g $SRC/*.java
+$JAVA_HOME/bin/javac -cp $SRC:$BUILD_CLASSPATH -g $SRC/*.java
 install -v $SRC/*.class $OUT/
 
 # install the hibernate config files

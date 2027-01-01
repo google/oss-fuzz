@@ -21,6 +21,9 @@
 		<property name="show_sql">
 			false
 		</property>
+		<property name="hibernate.type.java_serialization">
+			allow
+		</property>
 		<mapping resource="persistentClass.xml"/>
 	</session-factory>
 </hibernate-configuration>
