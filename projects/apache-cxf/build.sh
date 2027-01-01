@@ -20,7 +20,7 @@ PROJECT_GROUP_ID=org.apache.cxf
 PROJECT_ARTIFACT_ID=cxf
 MAIN_REPOSITORY=https://github.com/apache/cxf/
 
-MAVEN_ARGS="-Djavac.src.version=17 -Djavac.target.version=17 -Denforcer.skip=true -DskipTests"
+MAVEN_ARGS="-Djavac.src.version=17 -Djavac.target.version=17 -Denforcer.skip=true -DskipTests -Dmaven.test.skip.exec=true -pl :cxf-core,:cxf-rt-frontend-jaxrs,:cxf-rt-transports-http,:cxf-rt-rs-client,:cxf-rt-rs-json-basic -am"
 
 function set_project_version_in_fuzz_targets_dependency {
   PROJECT_VERSION=$(cd $PROJECT && $MVN org.apache.maven.plugins:maven-help-plugin:3.2.0:evaluate -Dexpression=project.version -q -DforceStdout)
