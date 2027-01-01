@@ -85,7 +85,7 @@ LD_LIBRARY_PATH=\"\$this_dir/open-jdk-25/lib/server\":\$this_dir \
 --cp=${RUNTIME_CLASSPATH} \
 --target_class=${fuzzer_classname} \
 --jvm_args=\"-Xmx2048m:--patch-module=java.xml=\$this_dir/java.xml.jar\" \
---instrumentation_includes=\"javax.xml.stream.**\" \
+--instrumentation_includes=\"javax.xml.stream.**:com.sun.org.apache.xerces.internal.**:com.sun.xml.internal.stream.**\" \
 \$@" > $OUT/${fuzzer_basename}
 	chmod u+x $OUT/${fuzzer_basename}
 done
