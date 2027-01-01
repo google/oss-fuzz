@@ -17,7 +17,6 @@ import logging
 import multiprocessing
 import os
 import shutil
-import stat
 import tempfile
 from typing import Optional
 
@@ -301,7 +300,7 @@ class FuzzTarget:  # pylint: disable=too-many-instance-attributes
       logging.info('Target: %s does not exist.', target_path)
       raise ReproduceError(f'Target {target_path} not found.')
 
-    os.chmod(target_path, stat.S_IRWXO)
+    os.chmod(target_path, 0o755)
 
     logging.info('Trying to reproduce crash using: %s.', testcase)
     with clusterfuzz.environment.Environment(config_utils.DEFAULT_ENGINE,
