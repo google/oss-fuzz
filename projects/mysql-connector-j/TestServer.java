@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import com.code_intelligence.jazzer.api.BugDetectors;
 import com.code_intelligence.jazzer.api.FuzzedDataProvider;
 
 import java.sql.Connection;
@@ -24,7 +25,8 @@ import java.sql.Statement;
 public class TestServer {
 
 	TestServer() {
-		
+		// The fuzzers connect to the local server, any other destination is a finding.
+		BugDetectors.allowNetworkConnections((host, port) -> host.equals("localhost") && port == 3306);
 	}
 
 	static boolean m_dummy = initializeMysqlConnectorJ();

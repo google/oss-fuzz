@@ -20,7 +20,7 @@ ANT_ARGS="-Dcom.mysql.cj.build.jdk=$(realpath $(dirname $(which javac))/..)"
 ALL_JARS=""
 
 pushd "${SRC}/mysql-connector-j"
-	$ANT ${ANT_ARGS} dist
+	$ANT ${ANT_ARGS} build
 
 	#
 	# build directory contains only the emited jar and the lib/ population,
