@@ -7,6 +7,4 @@ main_repo: "https://github.com/itext/itext7"
 sanitizers:
   - address
 vendor_ccs:
-  - "yakdan@code-intelligence.com"
-  - "patrice.salathe@code-intelligence.com"
-  - "michael.nothhard@code-intelligence.com"
+  - "david@adalogics.com"
