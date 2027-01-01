@@ -14,7 +14,7 @@
 //
 
 import com.code_intelligence.jazzer.api.FuzzedDataProvider;
-import org.springframework.boot.actuate.autoconfigure.cloudfoundry.*;
+import org.springframework.boot.cloudfoundry.autoconfigure.actuate.endpoint.*;
 
 public class TokenFuzzer {
     public static void fuzzerTestOneInput(FuzzedDataProvider data) {

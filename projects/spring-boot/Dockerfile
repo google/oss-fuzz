@@ -24,14 +24,10 @@ RUN git clone --depth 1 https://github.com/dvyukov/go-fuzz-corpus && \
     zip -j $SRC/BasicJsonParserFuzzer_seed_corpus.zip go-fuzz-corpus/json/corpus/* && \
     rm -rf go-fuzz-corpus
 
-RUN apt update && apt install -y openjdk-17-jdk
+RUN apt update && apt install -y openjdk-17-jdk openjdk-25-jdk-headless
 
 RUN git clone --depth 1 https://github.com/spring-projects/spring-boot
 RUN git clone --depth 1 https://github.com/spring-projects/spring-framework spring-boot/spring-framework
-
-COPY . $SRC/
-
-RUN cd spring-boot && (for i in ${SRC}/add-shadow*.diff; do tr -d '\015' < $i | git apply; done )
 
 COPY build.sh $SRC/
 COPY *Fuzzer.java $SRC/
