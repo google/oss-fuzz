@@ -18,9 +18,13 @@ FROM gcr.io/oss-fuzz-base/base-builder-jvm:ubuntu-24-04
 
 RUN apt update && apt install -y openjdk-17-jdk
 
+RUN curl -L https://archive.apache.org/dist/maven/maven-3/3.9.16/binaries/apache-maven-3.9.16-bin.zip -o maven.zip && \
+    unzip maven.zip -d $SRC/maven && \
+    rm -f maven.zip
+
+ENV MVN $SRC/maven/apache-maven-3.9.16/bin/mvn
+
 RUN git clone --depth 1 https://github.com/spring-projects/spring-shell.git spring-shell     # or use other version control
-COPY add-shadow-*.patch $SRC/
-RUN  cd spring-shell && (for i in ${SRC}/add-shadow-*.patch; do tr -d '\015' < $i | git apply; done )
 
 COPY build.sh $SRC/
 COPY core $SRC/core/
