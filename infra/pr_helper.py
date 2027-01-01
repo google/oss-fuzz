@@ -400,9 +400,40 @@ class GithubHandler:
         f'{BASE_URL}/pulls/{self._pr_number}/commits', headers=self._headers)
     if not commits_response.ok:
       return False, None
-    email = commits_response.json()[0]['commit']['author']['email']
-    verified = commits_response.json()[0]['commit']['verification']['verified']
-    return verified, email
+    try:
+      commits = commits_response.json()
+    except ValueError:
+      return False, None
+    if not isinstance(commits, list):
+      return False, None
+
+    for commit in commits:
+      if not isinstance(commit, dict):
+        continue
+      # The nested `commit.author` is unauthenticated git metadata that the
+      # pusher picks with `git commit --author`. Only the top level `author`
+      # is an account GitHub resolved, so skip commits GitHub did not
+      # attribute to the PR author.
+      github_author = commit.get('author')
+      if not isinstance(github_author, dict):
+        continue
+      if github_author.get('login') != self._pr_author:
+        continue
+      commit_details = commit.get('commit')
+      if not isinstance(commit_details, dict):
+        continue
+      author_details = commit_details.get('author')
+      if not isinstance(author_details, dict):
+        continue
+      email = author_details.get('email')
+      if not email:
+        continue
+      verification = commit_details.get('verification')
+      verified = bool(
+          isinstance(verification, dict) and verification.get('verified'))
+      return verified, email
+
+    return False, None
 
   def get_project_yaml(self, project_path):
     """Gets the project yaml file."""
