@@ -19,35 +19,23 @@ export JAVA_HOME="$OUT/open-jdk-17"
 mkdir -p $JAVA_HOME
 rsync -aL --exclude=*.zip "/usr/lib/jvm/java-17-openjdk-amd64/" "$JAVA_HOME"
 
-cat > add-shadow.diff <<- EOM
-diff --git a/core/build.gradle b/core/build.gradle
-index d6119e9..1ffa9a1 100644
---- a/core/build.gradle
-+++ b/core/build.gradle
-@@ -1,6 +1,7 @@
- plugins {
-     id 'io.spring.convention.spring-module'
-     id 'com.intershop.gradle.javacc'
-+    id 'com.github.johnrengelman.shadow' version '7.0.0'
- }
-
- javacc {
-@@ -54,4 +55,4 @@ compileTestJava {
-
- test {
-     jvmArgs '--add-exports', 'java.naming/com.sun.jndi.ldap=ALL-UNNAMED'
--}
-\ No newline at end of file
-+}
+# Collect the jar and its runtime dependencies without touching upstream's build files.
+cat > $SRC/fuzz-libs.gradle <<- EOM
+allprojects {
+    plugins.withId("java") {
+        tasks.register("fuzzLibs", Sync) {
+            from tasks.named("jar"), configurations.named("runtimeClasspath")
+            into layout.buildDirectory.dir("fuzz-libs")
+        }
+    }
+}
 EOM
 
-git apply add-shadow.diff
+# Upstream targets Java 17, but its Error Prone plugin only runs on newer JDKs.
+JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64 ./gradlew -I $SRC/fuzz-libs.gradle :spring-ldap-core:fuzzLibs
+cp core/build/fuzz-libs/*.jar $OUT/
 
-./gradlew shadowJar -p core -x test -x javadoc -x :checkstyleNohttp
-CURRENT_VERSION=$(./gradlew properties --no-daemon --console=plain | sed -nr "s/^version:\ (.*)/\1/p")
-cp "core/build/libs/spring-ldap-core-$CURRENT_VERSION-all.jar" "$OUT/spring-ldap-core.jar"
-
-ALL_JARS="spring-ldap-core.jar"
+ALL_JARS=$(ls core/build/fuzz-libs)
 
 # The classpath at build-time includes the project jars in $OUT as well as the
 # Jazzer API.
