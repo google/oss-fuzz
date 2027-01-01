@@ -6,7 +6,5 @@ main_repo: https://github.com/apache/httpcomponents-client.git
 sanitizers:
 - address
 vendor_ccs:
-- patrice.salathe@code-intelligence.com
-- yakdan@code-intelligence.com
-- yoshi.weber@gmail.com
+- adam@adalogics.com
 base_os_version: ubuntu-24-04

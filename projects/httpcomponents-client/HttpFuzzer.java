@@ -14,6 +14,7 @@
 //
 ////////////////////////////////////////////////////////////////////////////////
 
+import com.code_intelligence.jazzer.api.BugDetectors;
 import com.code_intelligence.jazzer.api.FuzzedDataProvider;
 
 import java.util.ArrayList;
@@ -35,6 +36,9 @@ import org.apache.hc.client5.http.entity.UrlEncodedFormEntity;
 
 public class HttpFuzzer {
     public static void fuzzerTestOneInput(FuzzedDataProvider data) {
+		// The request below is always sent to localhost:80, any other destination is a finding.
+		BugDetectors.allowNetworkConnections((host, port) -> host.equals("localhost") && port == 80);
+
 		final CredentialsProvider credsProvider = CredentialsProviderBuilder.create()
 			.add(new AuthScope(data.consumeRemainingAsString(), data.consumeInt()), data.consumeRemainingAsString(), data.consumeRemainingAsString().toCharArray())
 			.build();
