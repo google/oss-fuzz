@@ -20,13 +20,14 @@ PROJECT_GROUP_ID=org.eclipse.jetty
 PROJECT_ARTIFACT_ID=jetty-project
 MAIN_REPOSITORY=https://github.com/eclipse/jetty.project
 
-MAVEN_ARGS="-Dmaven.test.skip=true -Djavac.src.version=11 -Djavac.target.version=11 -Denforcer.skip=true -DskipTests"
+# Only build the modules the fuzz targets use and what these depend on.
+MAVEN_ARGS="-pl :jetty-client,:jetty-http2-server,:jetty-ee11-webapp,:jetty-ee9-nested -am -Dmaven.test.skip=true -Djavac.src.version=11 -Djavac.target.version=11 -Denforcer.skip=true -DskipTests"
 
 mv $SRC/{*.zip,*.dict} $OUT
 
 function set_project_version_in_fuzz_targets_dependency {
   PROJECT_VERSION=$(cd $PROJECT && $MVN org.apache.maven.plugins:maven-help-plugin:3.2.0:evaluate -Dexpression=project.version -q -DforceStdout)
-  FUZZ_TARGET_DEPENDENCIES=":jetty-http :jetty-server :jetty-util :jetty-io :jetty-runner :jetty-client .http2:http2-common .http2:http2-server"
+  FUZZ_TARGET_DEPENDENCIES=":jetty-http :jetty-server :jetty-util :jetty-io .ee11:jetty-ee11-webapp .ee9:jetty-ee9-nested :jetty-client .http2:jetty-http2-common .http2:jetty-http2-server"
   
   for dependency in $FUZZ_TARGET_DEPENDENCIES; do
     # set dependency project version in fuzz-targets
@@ -89,6 +90,7 @@ else
   # disable NamingContextLookup sanitizer for WebAppDefaultServletFuzzer.java
   echo "#!/bin/bash
   # LLVMFuzzerTestOneInput comment for fuzzer detection by infrastructure.
+  this_dir=\$(dirname \"\$0\")
   if [[ \"\$@\" =~ (^| )-runs=[0-9]+($| ) ]]; then
     mem_settings='-Xmx1900m:-Xss900k'
   else
@@ -105,6 +107,6 @@ else
 
   # add keystore to location required by SslConnectionFuzzer
   mkdir -p /out/src/test/resources
-  cp $SRC/project-parent/jetty/jetty-io/src/test/resources/keystore.p12 /out/src/test/resources/
+  cp $SRC/project-parent/jetty/jetty-core/jetty-io/src/test/resources/keystore.p12 /out/src/test/resources/
 
 fi

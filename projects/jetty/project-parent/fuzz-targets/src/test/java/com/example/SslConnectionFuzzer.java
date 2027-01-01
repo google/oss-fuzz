@@ -17,6 +17,7 @@
 
 package com.example;
 
+import com.code_intelligence.jazzer.api.BugDetectors;
 import com.code_intelligence.jazzer.api.FuzzedDataProvider;
 import com.code_intelligence.jazzer.junit.FuzzTest;
 import org.eclipse.jetty.io.*;
@@ -37,6 +38,7 @@ import javax.net.ssl.SSLEngine;
 import javax.net.ssl.SSLSocket;
 import java.io.File;
 import java.io.IOException;
+import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.nio.ByteBuffer;
 import java.nio.channels.SelectableChannel;
@@ -52,7 +54,7 @@ public class SslConnectionFuzzer
     private static final Logger LOG = LoggerFactory.getLogger(SslConnectionFuzzer.class);
 
     private static final int TIMEOUT = 1000000;
-    private static ByteBufferPool __byteBufferPool = new LeakTrackingByteBufferPool(new MappedByteBufferPool.Tagged());
+    private static ByteBufferPool __byteBufferPool = new ArrayByteBufferPool.Tracking();
 
     private final SslContextFactory _sslCtxFactory = new SslContextFactory.Server();
     protected volatile EndPoint _lastEndp;
@@ -82,8 +84,8 @@ public class SslConnectionFuzzer
             SslConnection sslConnection = new SslConnection(__byteBufferPool, getExecutor(), endpoint, engine);
             sslConnection.setRenegotiationAllowed(_sslCtxFactory.isRenegotiationAllowed());
             sslConnection.setRenegotiationLimit(_sslCtxFactory.getRenegotiationLimit());
-            Connection appConnection = new TestConnection(sslConnection.getDecryptedEndPoint());
-            sslConnection.getDecryptedEndPoint().setConnection(appConnection);
+            Connection appConnection = new TestConnection(sslConnection.getSslEndPoint());
+            sslConnection.getSslEndPoint().setConnection(appConnection);
             return sslConnection;
         }
 
@@ -265,6 +267,10 @@ public class SslConnectionFuzzer
     @FuzzTest
     public void fuzz(FuzzedDataProvider data) throws Exception
     {
+        // The client only connects to the server socket opened above, any other destination is a finding.
+        InetSocketAddress address = (InetSocketAddress)_connector.socket().getLocalSocketAddress();
+        BugDetectors.allowNetworkConnections((host, port) -> host.equals(address.getHostName()) && port == address.getPort());
+
         startSSL();
         try (Socket client = newClient())
         {
