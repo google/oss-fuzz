@@ -20,7 +20,9 @@ import java.io.IOException;
 
 import javax.xml.catalog.Catalog;
 
+import com.code_intelligence.jazzer.api.BugDetectors;
 import com.code_intelligence.jazzer.api.FuzzedDataProvider;
+import com.code_intelligence.jazzer.api.SilentCloseable;
 
 import mockwebserver3.MockResponse;
 import mockwebserver3.MockWebServer;
@@ -47,6 +49,7 @@ public class LoggingInterceptorFuzzer {
 	void test()
 	{
 		try (MockWebServer server = new MockWebServer()) {
+			server.start();
 			RequestFuzzer requestFuzzer = new RequestFuzzer(server.url("/index.html").toString(), fuzzedDataProvider);
 			Request request = requestFuzzer.getRequest();
 
@@ -54,13 +57,16 @@ public class LoggingInterceptorFuzzer {
 				return;
 			}
 
-			server.enqueue(new MockResponse().setBody(fuzzedDataProvider.consumeString(50)));
+			server.enqueue(new MockResponse.Builder().body(fuzzedDataProvider.consumeString(50)).build());
 			HttpLoggingInterceptor logger = new HttpLoggingInterceptor(new NullLogger());
 			logger.setLevel(getLevel());
 			
 			OkHttpClient client = new OkHttpClient.Builder().addInterceptor(logger).build();
 
-			try (Response response = client.newCall(request).execute()) {
+			// The SSRF detector must only accept connections to the server started above.
+			try (SilentCloseable allowed = BugDetectors.allowNetworkConnections(
+					(host, port) -> host.equals(server.getHostName()) && port == server.getPort());
+					Response response = client.newCall(request).execute()) {
 			} catch (IOException e) {
 			} catch (IllegalArgumentException e) {
 			}
