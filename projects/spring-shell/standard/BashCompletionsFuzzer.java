@@ -15,24 +15,49 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 import com.code_intelligence.jazzer.api.FuzzedDataProvider;
-import com.code_intelligence.jazzer.api.FuzzerSecurityIssueMedium;
 
-import org.springframework.context.annotation.AnnotationConfigApplicationContext;
-import org.springframework.shell.command.CommandCatalog;
-import org.springframework.shell.standard.completion.BashCompletions;
+import org.jline.reader.Candidate;
+import org.jline.reader.ParsedLine;
+import org.jline.reader.Parser;
+import org.springframework.shell.core.command.Command;
+import org.springframework.shell.core.command.CommandOption;
+import org.springframework.shell.core.command.CommandRegistry;
+import org.springframework.shell.jline.CommandCompleter;
+import org.springframework.shell.jline.ExtendedDefaultParser;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.TimeUnit;
 
 
+// Spring Shell 4 no longer generates bash completion scripts (BashCompletions).
+// CommandCompleter now computes the completions for the registered commands.
 public class BashCompletionsFuzzer {
 
     public static void fuzzerTestOneInput(FuzzedDataProvider data) {
 
-        String command = data.consumeRemainingAsString();
+        String name = data.consumeString(50);
+        String longName = data.consumeString(50);
+        char shortName = data.consumeChar();
+        String line = data.consumeString(1000);
 
-        AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext();
+        // Commands must have a name.
+        if (name.isBlank()) {
+            return;
+        }
 
-        CommandCatalog commandCatalog = CommandCatalog.of();
-        BashCompletions completions = new BashCompletions(context, commandCatalog);
-        String bash = completions.generate(command);
+        CommandOption option = CommandOption.with().longName(longName).shortName(shortName).type(TimeUnit.class).build();
+        Command command = Command.builder().name(name).options(option).execute(context -> {});
+        CommandCompleter completer = new CommandCompleter(new CommandRegistry(Set.of(command)));
 
+        complete(completer, line);
+        complete(completer, name + " " + line);
+    }
+
+    private static void complete(CommandCompleter completer, String line) {
+        ParsedLine parsed = new ExtendedDefaultParser().parse(line, line.length(), Parser.ParseContext.COMPLETE);
+        List<Candidate> candidates = new ArrayList<>();
+        completer.complete(null, parsed, candidates);
     }
 }

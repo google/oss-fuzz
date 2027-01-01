@@ -16,7 +16,9 @@
 
 package retrofit2;
 
+import com.code_intelligence.jazzer.api.BugDetectors;
 import com.code_intelligence.jazzer.api.FuzzedDataProvider;
+import com.code_intelligence.jazzer.api.SilentCloseable;
 
 import java.io.IOException;
 import okhttp3.OkHttpClient;
@@ -77,7 +79,9 @@ public class RequestFuzzer {
         } catch (NullPointerException e) {
         }
 
-        try {
+        // The SSRF detector must only accept connections to the base URL set above.
+        try (SilentCloseable allowed = BugDetectors.allowNetworkConnections(
+                (host, port) -> host.equals("localhost") && port == 80)) {
             service.postRequestBody(RequestBody.create(MediaType.parse(str), str6)).execute();
         } catch (IOException | RuntimeException e) {
         }

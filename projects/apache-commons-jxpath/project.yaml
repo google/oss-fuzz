@@ -9,7 +9,3 @@ sanitizers:
 - address
 auto_ccs:
   - "security@commons.apache.org"
-vendor_ccs:
-- yakdan@code-intelligence.com
-- patrice.salathe@code-intelligence.com
-- "jacek.trossen@code-intelligence.com"

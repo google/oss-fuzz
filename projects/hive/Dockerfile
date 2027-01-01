@@ -16,7 +16,9 @@
 
 FROM gcr.io/oss-fuzz-base/base-builder-jvm:ubuntu-24-04
 
-ENV JAVA_HOME $JAVA_15_HOME
+RUN apt update && apt install -y openjdk-21-jdk-headless
+
+ENV JAVA_HOME /usr/lib/jvm/java-21-openjdk-amd64
 ENV JVM_LD_LIBRARY_PATH $JAVA_HOME/lib/server
 ENV PATH $JAVA_HOME/bin:$PATH
 

@@ -22,7 +22,7 @@ RUN curl -L https://archive.apache.org/dist/maven/maven-3/3.8.7/binaries/apache-
 
 ENV MVN $SRC/maven/apache-maven-3.8.7/bin/mvn
 
-RUN apt update && apt install -y openjdk-17-jdk
+RUN apt update && apt install -y openjdk-17-jdk openjdk-25-jdk-headless
 
 RUN git clone --depth 1 https://github.com/spring-projects/spring-ldap.git
 

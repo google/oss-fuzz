@@ -31,7 +31,7 @@
 			<version>0.12.0</version>
 		</dependency>
 		<dependency>
-			<groupId>io.reactivex.rxjava3</groupId>
+			<groupId>io.reactivex.rxjava4</groupId>
 			<artifactId>rxjava</artifactId>
 			<version>${rxjavaVersion}</version>
 		</dependency>

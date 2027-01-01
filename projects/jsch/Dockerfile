@@ -27,10 +27,10 @@ RUN apt-get update && apt-get install -y xmlstarlet curl unzip zip \
 #
 # install maven and gradle
 #
-RUN curl -L https://archive.apache.org/dist/maven/maven-3/3.9.11/binaries/apache-maven-3.9.11-bin.zip -o maven.zip \
-	&& unzip maven.zip -d $SRC/maven-3.9.11 \
+RUN curl -L https://archive.apache.org/dist/maven/maven-3/3.10.3/binaries/apache-maven-3.10.3-bin.zip -o maven.zip \
+	&& unzip maven.zip -d $SRC/maven-3.10.3 \
 	&& rm -rf maven.zip
-ENV MVN=$SRC/maven-3.9.11/apache-maven-3.9.11/bin/mvn
+ENV MVN=$SRC/maven-3.10.3/apache-maven-3.10.3/bin/mvn
 
 RUN curl -L https://services.gradle.org/distributions/gradle-7.6-bin.zip -o gradle.zip \
     && unzip gradle.zip -d $SRC/gradle \
@@ -45,14 +45,11 @@ WORKDIR ${SRC}
 RUN git clone https://github.com/mwiede/jsch ${LIBRARY_NAME}
 
 #
-# Install SDKMAN! and use it to install the required JDK version
+# Install the JDK version required by the build
 #
-RUN curl -s "https://get.sdkman.io" | bash && \
-    /bin/bash -c "source /root/.sdkman/bin/sdkman-init.sh && \
-    sdk install java 24.0.1-open && \
-    sdk use java 24.0.1-open"
+RUN apt-get update && apt-get install -y openjdk-25-jdk-headless
 
-ENV JAVA_HOME=/root/.sdkman/candidates/java/current
+ENV JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64
 ENV PATH="$JAVA_HOME/bin:$PATH"
 
 ADD build.sh ${SRC}/

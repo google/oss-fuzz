@@ -7,7 +7,5 @@ fuzzing_engines:
 sanitizers:
   - address
 vendor_ccs:
-  - "yakdan@code-intelligence.com"
-  - "patrice.salathe@code-intelligence.com"
-  - "jacek.trossen@code-intelligence.com"
+  - "adam@adalogics.com"
 run_tests: False

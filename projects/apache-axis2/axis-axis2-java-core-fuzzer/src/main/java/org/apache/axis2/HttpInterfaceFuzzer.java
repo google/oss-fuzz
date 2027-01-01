@@ -16,10 +16,10 @@
 
 package org.apache.axis2;
 
+import com.code_intelligence.jazzer.api.BugDetectors;
 import com.code_intelligence.jazzer.api.FuzzedDataProvider;
 
 import java.io.DataOutputStream;
-import java.io.IOException;
 import java.net.*;
 import org.apache.http.client.utils.URIBuilder;
 import java.net.http.HttpClient;
@@ -40,19 +40,14 @@ public class HttpInterfaceFuzzer extends SimpleAxis2Server {
     }
 
     void test() {
-        // Begin cleanup
-        try {
-            stop();
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
-        
         try {
             start();
 
             var client = HttpClient.newHttpClient();
             String host = "localhost";
-            int port = getPort(); // Get the dynamically assigned port
+            int port = getPort();
+            // The request always goes to the server started above, any other destination is a finding.
+            BugDetectors.allowNetworkConnections((h, p) -> h.equals(host) && p == port);
             URI uri = new URI("http://" + host + ":" + port + "/axis2/services/StockQuoteService/" + fuzzedDataProvider.consumeRemainingAsString());
             var request = HttpRequest.newBuilder(uri)
                         .GET()
@@ -69,6 +64,11 @@ public class HttpInterfaceFuzzer extends SimpleAxis2Server {
         }
     }
 
+    public static void fuzzerInitialize() {
+        // Without this, every stop() waits 3 seconds for the client's idle connection.
+        System.setProperty("org.apache.axis2.transport.http.server.fastShutdown", "true");
+    }
+
     public static void fuzzerTestOneInput(FuzzedDataProvider fuzzedDataProvider) throws Exception {
         HttpInterfaceFuzzer fixture = new HttpInterfaceFuzzer(fuzzedDataProvider);
         fixture.test();
@@ -77,12 +77,9 @@ public class HttpInterfaceFuzzer extends SimpleAxis2Server {
         Thread.sleep(100); // Ensure closed state ready for next instance
     }
 
+    // The port that Axis2's default configuration sets for the HTTP transport.
     private int getPort() {
-        try (ServerSocket socket = new ServerSocket(0)) {
-            return socket.getLocalPort();
-        } catch (IOException e) {
-            e.printStackTrace();
-            return 6060; // Backup in failure of auto assign
-        }
+        return Integer.parseInt((String) configContext.getAxisConfiguration()
+                .getTransportIn("http").getParameter("port").getValue());
     }
 }

@@ -7,5 +7,3 @@ fuzzing_engines:
 sanitizers:
   - "address"
 main_repo: "https://github.com/antlr/stringtemplate4.git"
-vendor_ccs:
-  - "yakdan@code-intelligence.com"

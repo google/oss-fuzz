@@ -20,7 +20,7 @@ PROJECT_GROUP_ID=com.facebook.presto
 PROJECT_ARTIFACT_ID=presto
 MAIN_REPOSITORY=https://github.com/prestodb/presto/
 
-MAVEN_ARGS="-Djavac.src.version=1.8 -Djavac.target.version=1.8 -DskipTests"
+MAVEN_ARGS="-DskipTests"
 
 function set_project_version_in_fuzz_targets_dependency {
   PROJECT_VERSION=$(cd $PROJECT && $MVN org.apache.maven.plugins:maven-help-plugin:3.2.0:evaluate -Dexpression=project.version -q -DforceStdout)
@@ -51,14 +51,10 @@ else
   # Move seed corpus and dictionary.
   mv $SRC/{*.zip,*.dict} $OUT
 
-  export JAVA_HOME="$OUT/open-jdk-8"
-  mkdir -p $JAVA_HOME
-  rsync -aL --exclude=*.zip "/usr/lib/jvm/java-8-openjdk-amd64/" "$JAVA_HOME"
-
   set_project_version_in_fuzz_targets_dependency
 
-  #install
-  (cd $PROJECT && $MVN install $MAVEN_ARGS -Dmaven.repo.local=$OUT/m2)
+  #install the modules the fuzz targets depend on, the whole project is too large for CI
+  (cd $PROJECT && $MVN install $MAVEN_ARGS -pl :presto-parser,:presto-testng-services -am -Dmaven.repo.local=$OUT/m2)
   $MVN -pl fuzz-targets install -Dmaven.repo.local=$OUT/m2
 
   # build classpath
@@ -80,8 +76,7 @@ else
   else
     mem_settings='-Xmx2048m:-Xss1024k'
   fi
-  JAVA_HOME=\"\$this_dir/open-jdk-8/\" \
-LD_LIBRARY_PATH=\"$JVM_LD_LIBRARY_PATH\":\$this_dir \
+  LD_LIBRARY_PATH=\"$JVM_LD_LIBRARY_PATH\":\$this_dir \
 \$this_dir/jazzer_driver --agent_path=\$this_dir/jazzer_agent_deploy.jar \
 --cp=$RUNTIME_CLASSPATH \
 --target_class=com.example.$fuzzer_basename \

@@ -22,6 +22,4 @@ RUN git clone --depth 1 https://github.com/angular/angular.git
 
 COPY compiler $SRC/angular/compiler
 
-COPY babel.config.json $SRC/angular
-
 WORKDIR $SRC/angular

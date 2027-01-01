@@ -29,8 +29,8 @@ pushd "/tmp"
 popd
 
 pushd "${SRC}/okhttp/okhttp"
-	../gradlew jar
-    ../gradlew publishToMavenLocal ${GRADLE_FLAGS}
+	# okhttp is a Kotlin multiplatform module, its Android variant needs an Android SDK
+    ../gradlew publishJvmPublicationToMavenLocal
     CURRENT_VERSION=$(../gradlew properties --console=plain | sed -nr "s/^version:\ (.*)/\1/p")
 popd
 

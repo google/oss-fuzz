@@ -21,23 +21,31 @@ import org.springframework.ldap.InvalidNameException;
 
 import static org.springframework.ldap.query.LdapQueryBuilder.query;
 import org.springframework.ldap.query.LdapQuery;
+import org.springframework.ldap.query.LdapQueryBuilder;
 import org.springframework.ldap.query.SearchScope;
 
 
 public class LdapQueryBuilderFuzzer {
     public static void fuzzerTestOneInput(FuzzedDataProvider data) {
+        LdapQueryBuilder builder;
         try {
-            LdapQuery query = query()
+            builder = query()
 				.base(data.consumeString(100))
 				.searchScope(SearchScope.ONELEVEL)
 				.timeLimit(30)
-				.countLimit(60)
+				.countLimit(60);
+        } catch (InvalidNameException e) {
+            return;
+        }
+
+        try {
+            LdapQuery query = builder
 				.where(data.consumeString(100))
                 .is(data.consumeString(100))
                 .and(data.consumeString(100))
                 .is(data.consumeRemainingAsString());
-        } catch (InvalidNameException e) {
-
+        } catch (IllegalArgumentException e) {
+            // Documented for attribute names that are not valid attribute descriptions.
         }
     }
 }

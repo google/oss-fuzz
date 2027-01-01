@@ -16,6 +16,7 @@
 
 package com.example;
 
+import com.code_intelligence.jazzer.api.BugDetectors;
 import com.code_intelligence.jazzer.api.FuzzedDataProvider;
 import com.code_intelligence.jazzer.junit.FuzzTest;
 import org.eclipse.jetty.server.ServerConnector;
@@ -44,6 +45,9 @@ public class HTTP2CServerFuzzer extends AbstractServerTest
     @FuzzTest
     public void fuzzHTTP(FuzzedDataProvider data) throws Exception
     {
+        // The client only connects to the server started above, any other destination is a finding.
+        BugDetectors.allowNetworkConnections((host, port) -> host.equals("localhost") && port == connector.getLocalPort());
+
         try (Socket client = new Socket("localhost", connector.getLocalPort()))
         {
             client.getOutputStream().write(data.consumeRemainingAsString().getBytes(StandardCharsets.ISO_8859_1));

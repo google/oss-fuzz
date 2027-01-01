@@ -22,33 +22,42 @@ import com.code_intelligence.jazzer.junit.FuzzTest;
 import org.apache.hadoop.io.serializer.*;
 import org.apache.hadoop.io.DataInputBuffer;
 import org.apache.hadoop.io.DataOutputBuffer;
+import org.apache.hadoop.io.MapWritable;
+import org.apache.hadoop.io.Text;
 
 import java.io.IOException;
 
 
-class JavaSerializationFuzzer {
+class WritableSerializationFuzzer {
     @FuzzTest
     void myFuzzTest(FuzzedDataProvider data) {
         String s = data.consumeString(5000);
-        String d = data.consumeRemainingAsString();
+        byte[] d = data.consumeRemainingAsBytes();
 
-        Serialization ser = new JavaSerialization();
+        Serialization ser = new WritableSerialization();
         try {
-            Serializer<String> serializer = ser.getSerializer(String.class);
+            Serializer<MapWritable> serializer = ser.getSerializer(MapWritable.class);
             DataOutputBuffer dob = new DataOutputBuffer();
             serializer.open(dob);
-            serializer.serialize(s);
+            MapWritable map = new MapWritable();
+            map.put(new Text(s), new Text(s));
+            serializer.serialize(map);
             serializer.close();
 
-            Deserializer<String> deserializer = ser.getDeserializer(String.class);
+            Deserializer<MapWritable> deserializer = ser.getDeserializer(MapWritable.class);
             DataInputBuffer dib = new DataInputBuffer();
-            dib.reset(d.getBytes(), d.length());
+            dib.reset(d, d.length);
             deserializer.open(dib);
             deserializer.deserialize(null);
             deserializer.close();
         } catch (IOException e) {
-        } catch (ClassCastException | ArrayIndexOutOfBoundsException | NegativeArraySizeException | NullPointerException e) {
+        } catch (ClassCastException | IndexOutOfBoundsException | NegativeArraySizeException | NullPointerException e) {
             // Need to catch in order to find more interesting findings.
+        } catch (RuntimeException e) {
+            // Hadoop wraps the error if the input names a type that is unknown or cannot be instantiated.
+            if (!(e.getCause() instanceof NullPointerException || e.getCause() instanceof ReflectiveOperationException)) {
+                throw e;
+            }
         }
     }
 }

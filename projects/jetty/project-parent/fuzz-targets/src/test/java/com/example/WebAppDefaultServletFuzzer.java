@@ -19,11 +19,11 @@ package com.example;
 
 import com.code_intelligence.jazzer.api.FuzzedDataProvider;
 import com.code_intelligence.jazzer.junit.FuzzTest;
+import org.eclipse.jetty.ee11.webapp.WebAppContext;
 import org.eclipse.jetty.http.UriCompliance;
 import org.eclipse.jetty.server.HttpConnectionFactory;
 import org.eclipse.jetty.server.LocalConnector;
 import org.eclipse.jetty.server.Server;
-import org.eclipse.jetty.webapp.WebAppContext;
 import org.junit.jupiter.api.BeforeAll;
 
 import java.io.OutputStream;
@@ -53,7 +53,7 @@ public class WebAppDefaultServletFuzzer
             output.write("<h1>welcome page</h1>".getBytes(StandardCharsets.UTF_8));
         }
 
-        WebAppContext context = new WebAppContext(server, directoryPath.toString(), "/");
+        WebAppContext context = new WebAppContext(directoryPath.toString(), "/");
         server.setHandler(context);
     }
 

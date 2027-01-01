@@ -18,33 +18,82 @@ package com.example;
 
 import com.code_intelligence.jazzer.api.FuzzedDataProvider;
 import com.code_intelligence.jazzer.junit.FuzzTest;
-import org.eclipse.jetty.io.NullByteBufferPool;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.eclipse.jetty.ee9.nested.FileBufferedResponseHandler;
+import org.eclipse.jetty.io.ByteBufferPool;
+import org.eclipse.jetty.io.Content;
+import org.eclipse.jetty.server.CustomRequestLog;
 import org.eclipse.jetty.server.Handler;
 import org.eclipse.jetty.server.HttpConnectionFactory;
 import org.eclipse.jetty.server.LocalConnector;
+import org.eclipse.jetty.server.Request;
+import org.eclipse.jetty.server.Response;
 import org.eclipse.jetty.server.Server;
 import org.eclipse.jetty.server.handler.*;
+import org.eclipse.jetty.util.Callback;
 import org.junit.jupiter.api.BeforeAll;
 
+import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.Collection;
 
 
 class ServerHandlersFuzzer {
     static Server _server;
     static LocalConnector _connector;
-    static HandlerCollection handlers;
+    static Handler.Sequence handlers;
     static String[] methods_arr = {"GET", "POST", "PUT", "DELETE", "HEAD", "OPTIONS", "PATCH"};
-    static Handler[] handler_arr = {new AsyncDelayHandler(), new BufferedResponseHandler(), new ContextHandler(), new DefaultHandler(), new ErrorHandler(), new FileBufferedResponseHandler(),
-            new HotSwapHandler(), new IdleTimeoutHandler(), new InetAccessHandler(), new MovedContextHandler(), new RequestLogHandler(), new ResourceHandler(), new SecuredRedirectHandler(),
+    static Handler[] handler_arr = {new EagerContentHandler(), bufferedResponseHandler(), new ContextHandler(), new DefaultHandler(), new ErrorPageHandler(), fileBufferedResponseHandler(),
+            new HotSwapHandler(), new IdleTimeoutHandler(), new InetAccessHandler(), new MovedContextHandler(), new ResourceHandler(), new SecuredRedirectHandler(),
             new ThreadLimitHandler()};
+
+    // ErrorHandler is no longer a Handler, so it cannot be added to the sequence directly.
+    static class ErrorPageHandler extends Handler.Abstract {
+        private final ErrorHandler errorHandler = new ErrorHandler();
+
+        @Override
+        public boolean handle(Request request, Response response, Callback callback) throws Exception {
+            return errorHandler.handle(request, response, callback);
+        }
+    }
+
+    // The buffering handlers only buffer what their own child writes, so give them one that writes the path.
+    static Handler bufferedResponseHandler() {
+        return new BufferedResponseHandler(new Handler.Abstract() {
+            @Override
+            public boolean handle(Request request, Response response, Callback callback) throws Exception {
+                try (OutputStream out = Content.Sink.asOutputStream(response)) {
+                    out.write(request.getHttpURI().getPath().getBytes(StandardCharsets.UTF_8));
+                }
+                callback.succeeded();
+                return true;
+            }
+        });
+    }
+
+    // FileBufferedResponseHandler only exists for EE9 now.
+    static Handler fileBufferedResponseHandler() {
+        FileBufferedResponseHandler handler = new FileBufferedResponseHandler();
+        handler.setHandler(new org.eclipse.jetty.ee9.nested.AbstractHandler() {
+            @Override
+            public void handle(String target, org.eclipse.jetty.ee9.nested.Request baseRequest, HttpServletRequest request, HttpServletResponse response) throws IOException {
+                baseRequest.setHandled(true);
+                response.getOutputStream().write(target.getBytes(StandardCharsets.UTF_8));
+                response.flushBuffer();
+            }
+        });
+        return new org.eclipse.jetty.ee9.nested.ContextHandler("/", handler).get();
+    }
 
     @BeforeAll
     static void setup() {
-        _server = new Server();
-        _server.addBean(new NullByteBufferPool());
+        _server = new Server(null, null, ByteBufferPool.NON_POOLING);
         _connector = new LocalConnector(_server, new HttpConnectionFactory(), null);
         _connector.setIdleTimeout(3000);
         _server.addConnector(_connector);
+        _server.setRequestLog(new CustomRequestLog(entry -> {}, CustomRequestLog.EXTENDED_NCSA_FORMAT));
     }
 
     @FuzzTest
@@ -55,7 +104,7 @@ class ServerHandlersFuzzer {
         String str1 = data.consumeString(1000);
         String str2 = data.consumeRemainingAsString();
 
-        handlers = new HandlerCollection();
+        handlers = new Handler.Sequence();
 
         for (Handler handler: handlersCollection) {
             handlers.addHandler(handler);

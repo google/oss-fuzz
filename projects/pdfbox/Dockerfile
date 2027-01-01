@@ -39,7 +39,7 @@ RUN cd /work && /bin/bash extract-fonts.sh && rm extract-fonts.sh
 
 FROM gcr.io/oss-fuzz-base/base-builder-jvm:ubuntu-24-04
 
-COPY --from=base /work/*_seed_corpus.zip $SRC
+COPY --from=base /work/*_seed_corpus.zip $SRC/
 
 RUN git clone --depth 1 https://github.com/google/fuzzing && \
     cp fuzzing/dictionaries/pdf.dict $SRC/PDFStreamParserFuzzer.dict && \

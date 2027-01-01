@@ -16,12 +16,13 @@
 ################################################################################
 
 MAVEN_ARGS="-DskipTests -Djavac.src.version=15 -Djavac.target.version=15"
-$MVN package org.apache.maven.plugins:maven-shade-plugin:3.2.4:shade $MAVEN_ARGS
+$MVN package $MAVEN_ARGS
 CURRENT_VERSION=$($MVN org.apache.maven.plugins:maven-help-plugin:3.2.0:evaluate \
  -Dexpression=project.version -q -DforceStdout)
 cp "jul-to-slf4j/target/jul-to-slf4j-$CURRENT_VERSION.jar" $OUT/jul-to-slf4j.jar
+cp "slf4j-api/target/slf4j-api-$CURRENT_VERSION.jar" $OUT/slf4j-api.jar
 
-ALL_JARS="jul-to-slf4j.jar"
+ALL_JARS="jul-to-slf4j.jar slf4j-api.jar"
 
 # The classpath at build-time includes the project jars in $OUT as well as the
 # Jazzer API.

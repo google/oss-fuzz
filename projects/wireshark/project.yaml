@@ -1,15 +1,14 @@
 homepage: "https://www.wireshark.org"
 language: c++
-primary_contact: "gerald@wireshark.org"
+primary_contact: "security@wireshark.org"
 auto_ccs:
- - "security@wireshark.org"
+ - "gerald@wireshark.org"
  - "peter@lekensteyn.nl"
  - "me@moshekaplan.com"
  - "david@davidmanouchehri.com"
  - "lomato@gmail.com"
  - "rknall@gmail.com"
  - "jbwzawadzki@gmail.com"
- - "gerald.combs@gmail.com"
  - "johnthacker@gmail.com"
 fuzzing_engines:
   - libfuzzer

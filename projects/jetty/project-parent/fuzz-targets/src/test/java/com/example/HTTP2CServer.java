@@ -17,15 +17,14 @@
 
 package com.example;
 
+import org.eclipse.jetty.http.HttpHeader;
 import org.eclipse.jetty.http2.server.HTTP2CServerConnectionFactory;
 import org.eclipse.jetty.server.*;
-import org.eclipse.jetty.server.handler.AbstractHandler;
+import org.eclipse.jetty.util.Callback;
 import org.eclipse.jetty.util.thread.QueuedThreadPool;
 
-import javax.servlet.ServletException;
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
-import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 import java.util.Date;
 
 public class HTTP2CServer extends Server
@@ -46,29 +45,24 @@ public class HTTP2CServer extends Server
         setHandler(new SimpleHandler());
     }
 
-    public static void main(String... args) throws Exception
-    {
-        HTTP2CServer server = new HTTP2CServer(8080);
-        server.start();
-    }
-
-    private static class SimpleHandler extends AbstractHandler
+    private static class SimpleHandler extends Handler.Abstract
     {
         @Override
-        public void handle(String target, Request baseRequest, HttpServletRequest request, HttpServletResponse response) throws IOException, ServletException
+        public boolean handle(Request request, Response response, Callback callback) throws Exception
         {
-            baseRequest.setHandled(true);
-            String code = request.getParameter("code");
+            String code = Request.getParameters(request).getValue("code");
             if (code != null)
                 response.setStatus(Integer.parseInt(code));
 
-            response.setHeader("Custom", "Value");
-            response.setContentType("text/plain");
-            String content = "Hello from Jetty using " + request.getProtocol() + "\n";
-            content += "uri=" + request.getRequestURI() + "\n";
+            response.getHeaders().put("Custom", "Value");
+            response.getHeaders().put(HttpHeader.CONTENT_TYPE, "text/plain");
+            String content = "Hello from Jetty using " + request.getConnectionMetaData().getProtocol() + "\n";
+            content += "uri=" + request.getHttpURI().getPath() + "\n";
             content += "date=" + new Date() + "\n";
-            response.setContentLength(content.length());
-            response.getOutputStream().print(content);
+            byte[] bytes = content.getBytes(StandardCharsets.UTF_8);
+            response.getHeaders().put(HttpHeader.CONTENT_LENGTH, bytes.length);
+            response.write(true, ByteBuffer.wrap(bytes), callback);
+            return true;
         }
     }
 }

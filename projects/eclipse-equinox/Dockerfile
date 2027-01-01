@@ -29,11 +29,11 @@ RUN mkdir -p ~/.m2 && \
 #
 # install maven and gradle
 #
-RUN curl -L https://archive.apache.org/dist/maven/maven-3/3.8.7/binaries/apache-maven-3.8.7-bin.zip -o maven.zip && \
-	unzip maven.zip -d $SRC/maven-3.8.7 && \
+RUN curl -L https://archive.apache.org/dist/maven/maven-3/3.9.16/binaries/apache-maven-3.9.16-bin.zip -o maven.zip && \
+	unzip maven.zip -d $SRC/maven-3.9.16 && \
 	rm -rf maven.zip
 
-ENV MVN $SRC/maven-3.8.7/apache-maven-3.8.7/bin/mvn
+ENV MVN $SRC/maven-3.9.16/apache-maven-3.9.16/bin/mvn
 
 RUN curl -L https://services.gradle.org/distributions/gradle-7.6-bin.zip -o gradle.zip && \
     unzip gradle.zip -d $SRC/gradle && \
@@ -51,11 +51,18 @@ RUN git clone https://github.com/eclipse-equinox/equinox
 RUN git clone https://github.com/eclipse-equinox/equinox.binaries
 
 #
+# The parent pom and the target platform of equinox are snapshots, which are
+# built from the sources in this repository.
+#
+RUN git clone --depth 1 --filter=blob:none --sparse https://github.com/eclipse-platform/eclipse.platform.releng.aggregator && \
+	git -C eclipse.platform.releng.aggregator sparse-checkout set eclipse-platform-parent eclipse.platform.releng.prereqs.sdk .mvn
+
+#
 # Multiple JDK versions are required in order to build equinox, and they
 # also need to be configured into a maven toolchain for concurrent use.
 #
-RUN apt update && apt install -y openjdk-8-jdk-headless openjdk-11-jdk-headless openjdk-17-jdk-headless
-ENV JAVA_HOME /usr/lib/jvm/java-17-openjdk-amd64
+RUN apt update && apt install -y openjdk-8-jdk-headless openjdk-11-jdk-headless openjdk-17-jdk-headless openjdk-21-jdk-headless
+ENV JAVA_HOME /usr/lib/jvm/java-21-openjdk-amd64
 ADD maven-toolchains.xml ${SRC}/ 
 RUN mkdir -p ~/.m2 && \
 	cp ${SRC}/maven-toolchains.xml ~/.m2/toolchains.xml

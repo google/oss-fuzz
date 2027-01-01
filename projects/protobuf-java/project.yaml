@@ -27,5 +27,3 @@ sanitizers:
 labels:
   "*":
     - protobuf-ossfuzz-bugz-1260285
-vendor_ccs:
-- norbert.schneider@code-intelligence.com

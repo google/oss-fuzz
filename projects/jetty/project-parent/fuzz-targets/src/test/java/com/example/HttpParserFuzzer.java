@@ -73,7 +73,7 @@ class HttpParserFuzzer {
     private boolean _messageCompleted;
     private final List<ComplianceViolation> _complianceViolation = new ArrayList<>();
 
-    private class Handler implements HttpParser.RequestHandler, HttpParser.ResponseHandler, ComplianceViolation.Listener {
+    private class Handler implements HttpParser.RequestHandler, HttpParser.ResponseHandler {
         @Override
         public boolean content(ByteBuffer ref) {
             if (_content == null)
@@ -137,7 +137,7 @@ class HttpParserFuzzer {
         }
 
         @Override
-        public void badMessage(BadMessageException failure) {
+        public void badMessage(HttpException failure) {
             String reason = failure.getReason();
             _bad = reason == null ? String.valueOf(failure.getCode()) : reason;
         }
@@ -162,8 +162,8 @@ class HttpParserFuzzer {
         }
 
         @Override
-        public void onComplianceViolation(ComplianceViolation.Mode mode, ComplianceViolation violation, String reason) {
-            _complianceViolation.add(violation);
+        public void onViolation(ComplianceViolation.Event event) {
+            _complianceViolation.add(event.violation());
         }
     }
 }

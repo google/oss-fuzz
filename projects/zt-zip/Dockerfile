@@ -35,7 +35,7 @@ RUN git clone --depth 1 https://github.com/dvyukov/go-fuzz-corpus && \
 COPY project-parent $SRC/project-parent/
 
 RUN rm -rf $SRC/project-parent/zt-zip
-RUN apt update && apt install -y openjdk-11-jdk
+RUN apt update && apt install -y openjdk-8-jdk-headless openjdk-11-jdk
 RUN git clone --depth 1 https://github.com/zeroturnaround/zt-zip/ $SRC/project-parent/zt-zip
 
 COPY build.sh $SRC/

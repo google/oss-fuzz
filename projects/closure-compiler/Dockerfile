@@ -22,12 +22,16 @@ RUN curl -L https://archive.apache.org/dist/maven/maven-3/3.6.3/binaries/apache-
 
 ENV MVN $SRC/maven/apache-maven-3.6.3/bin/mvn
 
+RUN apt update && apt install -y nodejs openjdk-21-jdk-headless
+
+ENV JAVA_HOME /usr/lib/jvm/java-21-openjdk-amd64
+
 # if not set python infra helper cannot be used for local testing
 
 COPY project-parent $SRC/project-parent/
 
 RUN rm -rf $SRC/project-parent/closure-compiler
-RUN wget -O "./bazelisk" "https://github.com/bazelbuild/bazelisk/releases/download/v1.16.0/bazelisk-linux-amd64"
+RUN wget -O "./bazelisk" "https://github.com/bazelbuild/bazelisk/releases/download/v1.31.0/bazelisk-linux-amd64"
 RUN chmod +x bazelisk
 RUN mv bazelisk /usr/local/bin/bazelisk
 RUN git clone --depth 1 https://github.com/google/closure-compiler/ $SRC/project-parent/closure-compiler

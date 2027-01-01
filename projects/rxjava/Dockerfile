@@ -22,6 +22,11 @@ rm -rf maven.zip
 
 ENV MVN $SRC/maven/apache-maven-3.6.3/bin/mvn
 
+RUN curl -L https://github.com/adoptium/temurin26-binaries/releases/download/jdk-26.0.2.1%2B1/OpenJDK26U-jdk_x64_linux_hotspot_26.0.2.1_1.tar.gz -o jdk.tar.gz && \
+mkdir -p /usr/lib/jvm/java-26-openjdk-amd64 && \
+tar -xzf jdk.tar.gz -C /usr/lib/jvm/java-26-openjdk-amd64 --strip-components=1 && \
+rm -rf jdk.tar.gz
+
 RUN git clone https://github.com/ReactiveX/RxJava.git
 
 ADD pom.xml build.sh ${SRC}/

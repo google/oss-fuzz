@@ -27,7 +27,7 @@ ENV MVN $SRC/maven/apache-maven-3.6.3/bin/mvn
 COPY project-parent $SRC/project-parent/
 
 RUN rm -rf $SRC/project-parent/spring-amqp
-RUN apt update && apt install -y openjdk-17-jdk
+RUN apt update && apt install -y openjdk-17-jdk openjdk-25-jdk-headless
 RUN git clone --depth 1 https://github.com/spring-projects/spring-amqp/ $SRC/project-parent/spring-amqp
 
 COPY build.sh $SRC/

@@ -9,6 +9,3 @@ sanitizers:
 primary_contact: "fuzz-testing@tomcat.apache.org"
 auto_ccs:
   - "security@tomcat.apache.org"
-vendor_ccs:
-  - "yakdan@code-intelligence.com"
-  - "patrice.salathe@code-intelligence.com"

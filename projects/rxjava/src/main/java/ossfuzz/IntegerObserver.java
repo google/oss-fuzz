@@ -18,10 +18,10 @@
 
 import java.util.ArrayList;
 
-import io.reactivex.rxjava3.core.Observer;
-import io.reactivex.rxjava3.disposables.Disposable;
+import io.reactivex.rxjava4.core.Observer;
+import io.reactivex.rxjava4.disposables.Disposable;
 
-public class IntegerObserver implements io.reactivex.rxjava3.core.Observer<Integer> {
+public class IntegerObserver implements io.reactivex.rxjava4.core.Observer<Integer> {
     ArrayList<Integer> m_ArrayList;
 
     public IntegerObserver() {

@@ -6,7 +6,6 @@ fuzzing_engines:
 sanitizers:
   - address
 vendor_ccs:
-  - "yakdan@code-intelligence.com"
-  - "patrice.salathe@code-intelligence.com"
+  - "adam@adalogics.com"
 run_tests: False
 base_os_version: ubuntu-24-04
