@@ -16,7 +16,7 @@
 
 FROM gcr.io/oss-fuzz-base/base-builder-jvm:ubuntu-24-04
 
-RUN apt update && apt install -y default-jdk
+RUN apt update && apt install -y openjdk-21-jdk-headless
 
 RUN git clone --depth 1 https://github.com/google/fuzzing
 RUN cat fuzzing/dictionaries/http.dict \
