@@ -16,7 +16,7 @@
 
 FROM gcr.io/oss-fuzz-base/base-builder-jvm:ubuntu-24-04
 
-RUN apt update && apt install -y openjdk-17-jdk
+RUN apt update && apt install -y openjdk-17-jdk openjdk-25-jdk-headless
 
 RUN git clone --depth 1 https://github.com/spring-projects/spring-security
 
@@ -26,7 +26,5 @@ COPY oauth2-core/*Fuzzer.java $SRC/
 COPY oauth2-client/*Fuzzer.java $SRC/
 COPY oauth2-jose/*Fuzzer.java $SRC/
 COPY acl/*Fuzzer.java $SRC/
-COPY *.patch $SRC/
-RUN  cd spring-security && (for i in ${SRC}/*.patch; do tr -d '\015' < $i | git apply; done )
 
 WORKDIR $SRC/spring-security

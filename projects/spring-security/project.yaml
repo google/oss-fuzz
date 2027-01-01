@@ -9,9 +9,4 @@ sanitizers:
 auto_ccs:
   - "pwebb@vmware.com"
   - "wilkinsona@vmware.com"
-vendor_ccs:
-  - "yakdan@code-intelligence.com"
-  - "patrice.salathe@code-intelligence.com"
-  - "jacek.trossen@code-intelligence.com"
-  - "peter.samarin@code-intelligence.com"
 base_os_version: ubuntu-24-04
