@@ -20,18 +20,23 @@ mkdir -p $JAVA_HOME
 rsync -aL --exclude=*.zip "/usr/lib/jvm/java-17-openjdk-amd64/" "$JAVA_HOME"
 JVM_LD_LIBRARY_PATH="${JAVA_HOME}/lib/server"
 
-# Replace git patch with sed commands (patch no longer applies to latest code)
-# Add shadow plugin to root plugins block
-sed -i '/^plugins {/a\    id "com.gradleup.shadow" version "8.3.0"' build.gradle
-# Apply shadow plugin to spring-integration-core subproject
-sed -i "/description = 'Spring Integration Core'/a\\    apply plugin: 'com.gradleup.shadow'" build.gradle
+# Collect the jar and its runtime dependencies without touching upstream's build files.
+cat > $SRC/fuzz-libs.gradle <<- EOM
+allprojects {
+    plugins.withId("java") {
+        tasks.register("fuzzLibs", Sync) {
+            from tasks.named("jar"), configurations.named("runtimeClasspath")
+            into layout.buildDirectory.dir("fuzz-libs")
+        }
+    }
+}
+EOM
 
-./gradlew shadowJar -p spring-integration-core/ -x test -x javadoc
+# Upstream targets Java 17, but compiles with JDK 25.
+JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64 ./gradlew -I $SRC/fuzz-libs.gradle :spring-integration-core:fuzzLibs
+cp spring-integration-core/build/fuzz-libs/*.jar $OUT/
 
-CURRENT_VERSION=$(./gradlew properties --no-daemon --console=plain | sed -nr "s/^version:\ (.*)/\1/p")
-cp ./spring-integration-core/build/libs/spring-integration-core-$CURRENT_VERSION-all.jar $OUT/spring-integration-core.jar
-
-ALL_JARS="spring-integration-core.jar"
+ALL_JARS=$(ls spring-integration-core/build/fuzz-libs)
 
 # The classpath at build-time includes the project jars in $OUT as well as the
 # Jazzer API.
