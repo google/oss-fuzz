@@ -16,20 +16,17 @@
 
 FROM gcr.io/oss-fuzz-base/base-builder-jvm:ubuntu-24-04
 
+#
+# upstream's Gradle build needs JDK 25, the classes still target Java 17
+#
+RUN apt update && apt install -y openjdk-25-jdk-headless
+
 WORKDIR ${SRC}
 #
 # clone repository
 #
 RUN git clone https://github.com/hibernate/hibernate-orm.git
 
-#
-# We'll use the hsqldb backend. 
-#
-RUN curl -o hsqldb-2.7.0.jar "http://www.hsqldb.org/download/hsqldb_270/hsqldb-2.7.0.jar"
-
-COPY add-shadow.diff $SRC/
-RUN cd ${SRC}/hibernate-orm && tr -d '\015' < $SRC/add-shadow.diff | git apply
-
 COPY build.sh ${SRC}/
-COPY *.java *.xml ${SRC}/
+COPY *.java *.xml *.gradle ${SRC}/
 WORKDIR ${SRC}/hibernate-orm
