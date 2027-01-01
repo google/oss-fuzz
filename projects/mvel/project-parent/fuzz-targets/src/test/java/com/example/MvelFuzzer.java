@@ -19,10 +19,9 @@ package com.example;
 import com.code_intelligence.jazzer.api.FuzzedDataProvider;
 import com.code_intelligence.jazzer.junit.FuzzTest;
 
-import org.mvel2.MVEL;
-import org.mvel2.CompileException;
-import org.mvel2.ScriptRuntimeException;
-import org.mvel2.UnresolveablePropertyException;
+import java.util.HashMap;
+import org.mvel3.MVEL;
+import org.mvel3.MVELException;
 
 class MvelFuzzer {
 
@@ -30,9 +29,9 @@ class MvelFuzzer {
     void myFuzzTest(FuzzedDataProvider data) {
         String input = data.consumeRemainingAsString();
         try {
-            MVEL.eval(input);
-            MVEL.compileExpression(input);
-        } catch (UnresolveablePropertyException | CompileException | ArithmeticException | ScriptRuntimeException e) {
+            MVEL.eval(input, new HashMap<>());
+            new MVEL().compileExpression(input);
+        } catch (MVELException | ArithmeticException e) {
             // Documented Exceptions
         } catch (java.lang.AssertionError | RuntimeException e) {
             // Not expected to be thrown but we catch to reach deeper program states.

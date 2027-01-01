@@ -38,7 +38,7 @@
 
         <dependency>
             <groupId>org.mvel</groupId>
-            <artifactId>mvel2</artifactId>
+            <artifactId>mvel3</artifactId>
             <version>Fuzzing-SNAPSHOT</version>
         </dependency>
 
