@@ -226,3 +226,5 @@ RUN cd /tmp && git clone https://github.com/NixOS/patchelf && \
     rm -rf /tmp/patchelf && apt-get remove -y autoconf
 
 CMD ["compile"]
+
+# GE01 trial-build probe GE01-78bf8f476dc5
