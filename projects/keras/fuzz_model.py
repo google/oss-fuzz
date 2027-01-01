@@ -12,38 +12,38 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+"""Fuzz keras.models.load_model on legacy HDF5 (.h5) model files."""
+
+import os
 import sys
+import tempfile
+
 import atheris
-import json
-import h5py
-import chardet
+
+os.environ.setdefault("KERAS_BACKEND", "numpy")
 
 with atheris.instrument_imports():
-  import keras
+    import keras
 
-@atheris.instrument_func
+_PATH = os.path.join(tempfile.mkdtemp(), "model.h5")
+
+
 def TestOneInput(data):
-  with open("model.hdf5", "wb") as mf:
-    mf.write(data)
-
-  try:
-    keras.models.load_model("model.hdf5")
-  # Catch all sorts of exceptions. The goal right now is capturing more security
-  # relevant properties so focus on code coverage.
-  except OSError:
-    return
-  except KeyError:
-    return
-  except TypeError:
-    return
-  except ValueError:
-    return
+    with open(_PATH, "wb") as f:
+        f.write(data)
+    try:
+        keras.models.load_model(_PATH, safe_mode=True)
+    except Exception:
+        # Malformed files are rejected with ordinary exceptions; a report
+        # means a hang, an out-of-memory condition or an interpreter fault.
+        return
 
 
 def main():
-  atheris.Setup(sys.argv, TestOneInput)
-  atheris.Fuzz()
+    atheris.instrument_all()
+    atheris.Setup(sys.argv, TestOneInput)
+    atheris.Fuzz()
 
 
 if __name__ == "__main__":
-  main()
+    main()

@@ -15,30 +15,7 @@
 ################################################################################
 
 FROM gcr.io/oss-fuzz-base/base-builder-python:ubuntu-24-04
-
-RUN apt-get update && apt-get install -y --no-install-recommends \
-        curl \
-        rsync \
-        && \
-    apt-get clean && \
-    rm -rf /var/lib/apt/lists/*
-
-RUN python3 -m pip install --upgrade pip chardet
-
-# We install Keras by way of Tensorflow. As such, this build instructions
-# follow the logic of tensorflow-py project.
-
-# Due to Bazel bug, need to symlink python3 to python
-# See https://github.com/bazelbuild/bazel/issues/8665
-RUN ln -s /usr/local/bin/python3 /usr/local/bin/python
-
-# Install Bazelisk to keep bazel in sync with the version required by TensorFlow
-RUN curl -Lo /usr/bin/bazel \
-        https://github.com/bazelbuild/bazelisk/releases/download/v1.1.0/bazelisk-linux-amd64 \
-        && \
-    chmod +x /usr/bin/bazel
-
-RUN git clone --depth 1 https://github.com/tensorflow/tensorflow tensorflow
+RUN git clone --depth 1 https://github.com/keras-team/keras keras
 RUN git clone --depth 1 https://github.com/DavidKorczynski/hdf5-files $SRC/hdf5-files
-WORKDIR $SRC/tensorflow
+WORKDIR $SRC/keras
 COPY build.sh *.py $SRC/
