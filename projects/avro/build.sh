@@ -20,7 +20,7 @@ PROJECT_GROUP_ID=org.apache.avro
 PROJECT_ARTIFACT_ID=avro
 MAIN_REPOSITORY=https://github.com/apache/avro/
 
-MAVEN_ARGS="-Djavac.src.version=11 -Djavac.target.version=11 -DskipTests"
+MAVEN_ARGS="-Djavac.src.version=11 -Djavac.target.version=11 -PskipQuality -pl :avro-mapred -am"
 
 function set_project_version_in_fuzz_targets_dependency {
   PROJECT_VERSION=$(cd $PROJECT && $MVN org.apache.maven.plugins:maven-help-plugin:3.2.0:evaluate -Dexpression=project.version -q -DforceStdout)
@@ -55,7 +55,7 @@ else
   set_project_version_in_fuzz_targets_dependency
 
   #install
-  (cd $PROJECT && $MVN install $MAVEN_ARGS -Dmaven.repo.local=$OUT/m2)
+  (cd $PROJECT && JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 $MVN install $MAVEN_ARGS -Dmaven.repo.local=$OUT/m2)
   $MVN -pl fuzz-targets install -Dmaven.repo.local=$OUT/m2
 
   # build classpath

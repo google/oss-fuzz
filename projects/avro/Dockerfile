@@ -16,11 +16,14 @@
 
 FROM gcr.io/oss-fuzz-base/base-builder-jvm:ubuntu-24-04
 
-RUN curl -L https://archive.apache.org/dist/maven/maven-3/3.9.2/binaries/apache-maven-3.9.2-bin.zip -o maven.zip && \
+# avro builds with JDK 21 and requires JDK 11 and 17 to be installed
+RUN apt-get update && apt-get install -y openjdk-11-jdk-headless openjdk-21-jdk-headless
+
+RUN curl -L https://archive.apache.org/dist/maven/maven-3/3.9.16/binaries/apache-maven-3.9.16-bin.zip -o maven.zip && \
     unzip maven.zip -d $SRC/maven && \
     rm -rf maven.zip
 
-ENV MVN $SRC/maven/apache-maven-3.9.2/bin/mvn
+ENV MVN $SRC/maven/apache-maven-3.9.16/bin/mvn
 
 # if not set python infra helper cannot be used for local testing
 
