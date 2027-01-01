@@ -7,6 +7,3 @@ fuzzing_engines:
 main_repo: "https://github.com/HdrHistogram/HdrHistogram.git"
 sanitizers:
   - address
-vendor_ccs:
-  - "yakdan@code-intelligence.com"
-  - "patrice.salathe@code-intelligence.com"
