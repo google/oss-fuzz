@@ -42,6 +42,12 @@
             <version>Fuzzing-SNAPSHOT</version>
         </dependency>
 
+        <dependency>
+            <groupId>org.apache.hadoop</groupId>
+            <artifactId>hadoop-common</artifactId>
+            <version>Fuzzing-SNAPSHOT</version>
+        </dependency>
+
     </dependencies>
 
     <build>
