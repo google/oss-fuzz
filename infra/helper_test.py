@@ -45,6 +45,74 @@ class ShellTest(unittest.TestCase):
     self.assertTrue(result)
 
 
+class WorkdirFromLinesTest(unittest.TestCase):
+  """Tests for workdir_from_lines."""
+
+  def test_src_variable_forms(self):
+    """$SRC, ${SRC} and relative paths resolve under /src."""
+    for line in ('WORKDIR ${SRC}/poi', 'WORKDIR $SRC/poi', 'WORKDIR poi',
+                 'WORKDIR /src/poi', 'WORKDIR ${SRC}/poi/'):
+      with self.subTest(line=line):
+        self.assertEqual(helper.workdir_from_lines([line]), '/src/poi')
+
+  def test_last_workdir_wins(self):
+    """The last WORKDIR in the file is used."""
+    lines = ['WORKDIR ${SRC}\n', 'RUN true\n', 'WORKDIR ${SRC}/poi\n']
+    self.assertEqual(helper.workdir_from_lines(lines), '/src/poi')
+
+  def test_default(self):
+    """The default is returned when there is no WORKDIR."""
+    self.assertEqual(helper.workdir_from_lines(['RUN true'], default='/src/x'),
+                     '/src/x')
+
+  def test_other_variables_are_not_expanded(self):
+    """Variables other than SRC are left unexpanded."""
+    self.assertEqual(helper.workdir_from_lines(['WORKDIR $SRC_DIR/x']),
+                     '/src/$SRC_DIR/x')
+    self.assertEqual(helper.workdir_from_lines(['WORKDIR $GOPATH/src/x']),
+                     '/src/$GOPATH/src/x')
+
+
+@mock.patch('helper.docker_run', return_value=True)
+@mock.patch('common_utils.build_image_impl', return_value=True)
+class BuildFuzzersLocalSourceTest(unittest.TestCase):
+  """Tests where build_fuzzers_impl mounts a local checkout."""
+
+  def _build(self, workdir, mount_path=None):
+    """Runs build_fuzzers_impl with a Dockerfile WORKDIR of |workdir|."""
+    project = mock.Mock(out='/out', work='/work', language='c')
+    project.name = 'example'
+    with mock.patch('helper._workdir_from_dockerfile', return_value=workdir):
+      return helper.build_fuzzers_impl(project,
+                                       False,
+                                       'libfuzzer',
+                                       'address',
+                                       'x86_64', [],
+                                       '/local/src',
+                                       mount_path=mount_path)
+
+  @staticmethod
+  def _mounts(mock_docker_run):
+    """Returns the -v arguments of the last docker_run call."""
+    args = mock_docker_run.call_args[0][0]
+    return [args[i + 1] for i, arg in enumerate(args) if arg == '-v']
+
+  def test_mounts_at_workdir(self, _, mock_docker_run):
+    """The checkout is mounted at the Dockerfile's WORKDIR."""
+    self.assertTrue(self._build('/src/poi'))
+    self.assertIn('/local/src:/src/poi', self._mounts(mock_docker_run))
+
+  def test_unresolved_workdir_is_an_error(self, _, mock_docker_run):
+    """A WORKDIR with an unexpanded variable is not used as a mount point."""
+    self.assertFalse(self._build('/src/$GOPATH/src/x'))
+    mock_docker_run.assert_not_called()
+
+  def test_mount_path_overrides_unresolved_workdir(self, _, mock_docker_run):
+    """--mount_path still works when the WORKDIR cannot be resolved."""
+    self.assertTrue(self._build('/src/$GOPATH/src/x', mount_path='/src/x'))
+    self.assertIn('/local/src:/src/x', self._mounts(mock_docker_run))
+
+
 class BuildImageImplTest(unittest.TestCase):
   """Tests for build_image_impl."""
 
