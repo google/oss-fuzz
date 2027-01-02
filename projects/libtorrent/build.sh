@@ -29,5 +29,5 @@ wget --no-verbose https://github.com/arvidn/libtorrent/releases/download/v2.1.0-
 unzip -q corpus.zip
 cd corpus
 for f in *; do
-zip -q -r ${OUT}/fuzzer_${f}_seed_corpus.zip ${f}
+zip -q -r ${OUT}/${f}_seed_corpus.zip ${f}
 done
