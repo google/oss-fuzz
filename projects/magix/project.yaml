@@ -1,0 +1,15 @@
+# OSS-Fuzz project metadata for Magix (ADR-111).
+# Metadata project OSS-Fuzz cho Magix (ADR-111).
+homepage: "https://github.com/magicom-mgc/magix-runtime"
+language: rust
+# Maintainer contact (from repository commits); update before submitting if ownership changes.
+# Liên hệ maintainer (từ commit repo); cập nhật trước khi submit nếu đổi ownership.
+primary_contact: "magicore.mgc@gmail.com"
+main_repo: "https://github.com/magicom-mgc/magix-runtime.git"
+sanitizers:
+  - address
+  - undefined
+architectures:
+  - x86_64
+fuzzing_engines:
+  - libfuzzer
