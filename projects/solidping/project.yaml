@@ -1,0 +1,9 @@
+homepage: "https://www.solidping.io"
+language: go
+primary_contact: "florent.clairambault@gmail.com"
+main_repo: "https://github.com/solidping/solidping.git"
+base_os_version: ubuntu-24-04
+fuzzing_engines:
+  - libfuzzer
+sanitizers:
+  - address
