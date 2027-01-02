@@ -1,0 +1,10 @@
+base_os_version: ubuntu-24-04
+homepage: "https://github.com/odygrd/quill"
+language: c++
+primary_contact: "odygrd@gmail.com"
+main_repo: "https://github.com/odygrd/quill.git"
+file_github_issue: true
+sanitizers:
+  - address
+  - undefined
+  - memory
