@@ -17,7 +17,7 @@
 FROM gcr.io/oss-fuzz-base/base-builder-python:ubuntu-24-04
 RUN apt-get update && apt-get install -y make autoconf automake libtool
 
-RUN python3 -m pip install --upgrade pip
+RUN python3 -m pip install --upgrade pip numpy
 
 RUN rm -rf /usr/local/bin/cargo
 
@@ -29,4 +29,4 @@ ENV PATH="/root/.cargo/bin:${PATH}"
 RUN git clone --depth 1 https://github.com/ijl/orjson orjson
 
 WORKDIR orjson
-COPY build.sh *.py $SRC/
+COPY build.sh *.py *.options $SRC/
