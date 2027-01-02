@@ -257,6 +257,13 @@ class FuzzTest(fake_filesystem_unittest.TestCase):
     self.fuzz_target = fuzz_target.FuzzTarget('/path/fuzz-target', 10,
                                               workspace, deployment, config)
 
+  def test_minimize_testcase_timed_out(self):
+    """Tests that a crash isn't lost when minimizing it times out."""
+    with mock.patch('clusterfuzz.fuzz.get_engine') as mock_get_engine:
+      mock_get_engine().minimize_testcase.side_effect = TimeoutError(
+          'Minimization timed out.')
+      self.assertIsNone(self.fuzz_target.minimize_testcase('/crash'))
+
   def test_get_fuzz_target_artifact(self):
     """Tests that get_fuzz_target_artifact works as intended."""
     # pylint: disable=protected-access
