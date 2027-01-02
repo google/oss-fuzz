@@ -113,17 +113,26 @@ class ProjectYamlChecker:
 
   def __init__(self, filename):
     self.filename = filename
-    with open(filename) as file_handle:
-      self.data = yaml.safe_load(file_handle)
-
     self.success = True
+    try:
+      with open(filename) as file_handle:
+        self.data = yaml.safe_load(file_handle)
+    except yaml.YAMLError as error:
+      self.data = None
+      self.error(f'Invalid YAML: {error}')
 
   def do_checks(self):
     """Does all project.yaml checks. Returns True if they pass."""
+    if not isinstance(self.data, dict):
+      if self.success:
+        self.error('project.yaml must be a mapping of section names to values.')
+      return False
+
     if self.is_disabled():
       return True
 
     checks = [
+        self.check_disabled_is_boolean,
         self.check_project_yaml_constants,
         self.check_required_sections,
         self.check_valid_section_names,
@@ -137,7 +146,13 @@ class ProjectYamlChecker:
 
   def is_disabled(self):
     """Returns True if this project is disabled."""
-    return self.data.get('disabled', False)
+    return self.data.get('disabled', False) is True
+
+  def check_disabled_is_boolean(self):
+    """Checks that the disabled section, if present, is a boolean."""
+    disabled = self.data.get('disabled', False)
+    if not isinstance(disabled, bool):
+      self.error(f'disabled must be true or false, not {disabled!r}.')
 
   def error(self, message):
     """Prints an error message and sets self.success to False."""
@@ -161,6 +176,10 @@ class ProjectYamlChecker:
         continue
       actual_constants = self.data[section]
       allowed_constants_str = ', '.join(allowed_constants)
+      if not isinstance(actual_constants, list):
+        self.error(f'{section} section must be a list of values '
+                   f'({allowed_constants_str}).')
+        continue
       for constant in actual_constants:
         if isinstance(constant, str):
           if constant not in allowed_constants:
@@ -170,8 +189,8 @@ class ProjectYamlChecker:
           # The only alternative value allowed is the experimental flag, i.e.
           # `constant == {'memory': {'experimental': True}}`. Do not check the
           # experimental flag, but assert that the sanitizer is a valid one.
-          if (len(constant.keys()) > 1 or
-              list(constant.keys())[0] not in allowed_constants):
+          if (len(constant) != 1 or
+              next(iter(constant)) not in allowed_constants):
             self.error(f'Not allowed value in the project.yaml: {constant}')
         else:
           self.error(f'Not allowed value in the project.yaml: {constant}')
@@ -196,13 +215,19 @@ class ProjectYamlChecker:
     primary_contact = self.data.get('primary_contact')
     if primary_contact:
       email_addresses.append(primary_contact)
-    auto_ccs = self.data.get('auto_ccs')
-    if auto_ccs:
-      email_addresses.extend(auto_ccs)
+    for section in ('auto_ccs', 'vendor_ccs'):
+      ccs = self.data.get(section)
+      if ccs is None:
+        continue
+      if not isinstance(ccs, list):
+        self.error(f'{section} section must be a list of email addresses.')
+        continue
+      email_addresses.extend(ccs)
 
     # Check that email addresses seem normal.
     for email_address in email_addresses:
-      if '@' not in email_address or '.' not in email_address:
+      if (not isinstance(email_address, str) or '@' not in email_address or
+          '.' not in email_address):
         self.error(f'{email_address} is an invalid email address.')
 
   def check_valid_language(self):
