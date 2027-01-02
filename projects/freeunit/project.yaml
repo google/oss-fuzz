@@ -1,6 +1,8 @@
 homepage: "https://freeunit.org"
 language: c
 primary_contact: "apostnikov@gmail.com"
+auto_ccs:
+  - "team@freeunit.org"
 main_repo: "https://github.com/freeunitorg/freeunit"
 base_os_version: ubuntu-24-04
 fuzzing_engines:
