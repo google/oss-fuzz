@@ -34,11 +34,11 @@
  * The remaining bytes are treated as a raw HTTP/1 message (headers + body).
  */
 
+#include <haproxy/global.h>
 #include <haproxy/h1.h>
 #include <haproxy/h1_htx.h>
 #include <haproxy/htx.h>
 #include <haproxy/http-hdr.h>
-#include <haproxy/global.h>
 #include <haproxy/buf.h>
 #include <haproxy/chunk.h>
 
